@@ -213,7 +213,25 @@ const examRows = (list) => `<ol class="rows">${list.map((e) => { const d = done(
 function examList() {
   app.innerHTML = `<h1>Luyện đề IELTS Academic</h1><p>Bài đọc dài, đủ dạng câu hỏi và có đồng hồ như thi thật. Độ khó khoảng band 6.0-6.5.</p>
   ${[['v', 'Từ vựng, nên học trước'], ['R', 'Reading'], ['L', 'Listening'], ['W', 'Writing'], ['S', 'Speaking']].map(([k, name]) => `<h2 class="withchip">${chip(k)}${name}</h2>${examRows(EXAM.filter((e) => e.k === k))}`).join('')}
-  <p class="soft">Đề do web tự soạn theo khuôn IELTS, không phải đề thi chính thức.</p>`;
+  <h2>Đề miễn phí từ đơn vị tổ chức thi</h2><p>Các đề này có bản quyền, nên web chỉ dẫn link để bạn làm trên trang của họ.</p><ul>${OFFICIAL.map(outLink).join('')}</ul>
+  <p class="soft">Câu hỏi trong web tự soạn theo khuôn IELTS, không phải đề thi chính thức. <a href="#/nguon">Nguồn và bản quyền</a></p>`;
+}
+const outLink = ([t, url]) => `<li><a href="${url}" target="_blank" rel="noopener">${t}</a></li>`;
+const OFFICIAL = [
+  ['IELTS.org: câu hỏi mẫu Academic', 'https://ielts.org/take-a-test/preparation-resources/sample-test-questions/academic-test'],
+  ['British Council: đề luyện miễn phí', 'https://takeielts.britishcouncil.org/prepare/ielts-free-practice-mock-tests/academic'],
+  ['IDP: đề luyện Academic', 'https://ielts.idp.com/srilanka/prepare/ielts-academic-practice-test'],
+  ['Cambridge English: tài liệu ôn IELTS', 'https://www.cambridgeenglish.org/exams-and-tests/ielts/preparation/'],
+];
+function sourcesPage() {
+  const by = '<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>';
+  const list = (name, url, n, change) => `<li><a href="${url}" target="_blank" rel="noopener">${name}</a>, tác giả Charles Browne, Brent Culligan và Joseph Phillips. Giấy phép ${by}. Web lấy ${n} từ chưa có, ${change}đổi sang chính tả Anh, tự thêm nghĩa tiếng Việt và cụm từ. Phần đã chỉnh này cũng theo giấy phép ${by}.</li>`;
+  app.innerHTML = `<h1>Nguồn và bản quyền</h1><p>Web chỉ chép nội dung từ nơi cho phép dùng lại. Phần không ghi nguồn ở đây do web tự soạn.</p>
+  <h2>Từ vựng</h2><ul>${list('New General Service List (NGSL) 1.2', 'https://www.newgeneralservicelist.com/new-general-service-list', 800, '')}${list('New Academic Word List (NAWL) 1.2', 'https://www.newgeneralservicelist.com/new-academic-word-list', 380, 'bỏ thuật ngữ hẹp, ')}</ul>
+  <h2>Bài đọc</h2><p>Bài của cơ quan chính phủ Mỹ, nhìn chung không có bản quyền tại Mỹ. Web đã rút gọn và chỉnh nhẹ câu chữ. Câu hỏi và lời giải do web tự soạn.</p><ul>${exams.filter((e) => e.src).map((e) => outLink(e.src)).join('')}</ul>
+  <p class="soft">Quy định dùng lại: <a href="https://www.nps.gov/aboutus/disclaimer.htm" target="_blank" rel="noopener">National Park Service</a>, <a href="https://www.nasa.gov/nasa-brand-center/images-and-media/" target="_blank" rel="noopener">NASA</a>.</p>
+  <h2>Đề chính thức</h2><p>Đề của IELTS, British Council, IDP và Cambridge có bản quyền. Web không chép, chỉ dẫn link.</p><ul>${OFFICIAL.map(outLink).join('')}</ul>
+  <p class="warn">Đây là trang tự học cá nhân, không thuộc và không được IELTS, British Council, IDP, Cambridge, NASA hay National Park Service bảo trợ. Các tên này thuộc về chủ sở hữu của chúng.</p>`;
 }
 function examPage(e) {
   const top = `<p class="crumb"><a href="#/de">Luyện đề</a> <span class="soft">/ ${NAMES[e.k]}</span></p><div class="examtop"><h1>${esc(e.t)}</h1>${e.words || e.k === 'L' ? '' : '<button id="clock"></button>'}</div>`;
@@ -240,11 +258,12 @@ function clock(minutes) {
   };
   reset();
 }
+const stageSrc = (s) => s.src ? `<p class="soft">Danh sách từ: ${s.src}, giấy phép CC BY-SA 4.0. <a href="#/nguon">Xem nguồn</a></p>` : '';
 // Kho từ: đánh dấu từ đã biết trước, chỉ học phần còn lại.
 function packPage(i) {
   const pack = packs[i];
   const s = stages.findIndex((x) => x.packs.includes(pack));
-  const top = `<p class="crumb"><a href="#/muc/v">Từ vựng</a> <span class="soft">/ Chặng ${s + 1}, nhóm ${stages[s].packs.indexOf(pack) + 1} trên ${stages[s].packs.length}</span></p><h1>${esc(pack.t)}</h1>`;
+  const top = `<p class="crumb"><a href="#/muc/v">Từ vựng</a> <span class="soft">/ Chặng ${s + 1}, nhóm ${stages[s].packs.indexOf(pack) + 1} trên ${stages[s].packs.length}</span></p><h1>${esc(pack.t)}</h1>${stageSrc(stages[s])}`;
   const after = () => { finish('t', pack.id); return i + 1 < packs.length ? `<a class="btn main" href="#/tu/${i + 2}">Nhóm tiếp theo</a>` : '<a class="btn main" href="#/muc/v">Về Từ vựng</a>'; };
   const fresh = pack.words.filter((w) => !state[`c:w:${w.en}`]);
   if (!fresh.length) return wordsPage(top, pack.words, after);
@@ -270,11 +289,11 @@ const nextPack = () => packs.findIndex((p) => !done('t', p.id));
 const WEEKS = 26;
 const PLAN = [
   ['Tháng 1', 1, 4, 'Lấy lại gốc', ['5 bài nền mỗi tuần, xong cả 20 ngày', 'Từ vựng: xong Chặng 1, mỗi tuần 7 nhóm'], 'Reading "Why we forget": từ 5 trên 13 câu'],
-  ['Tháng 2', 5, 9, 'Làm quen đề', ['Từ vựng: học Chặng 2', 'Mỗi tuần 1 bài Reading, 1 bài Listening, không bấm giờ', 'Mỗi tuần viết 2 đoạn và nhờ Claude chấm'], 'Đạt khoảng band 4.0-4.5 khi làm đề'],
-  ['Tháng 3', 10, 13, 'Reading và Listening', ['Mỗi tuần 3 bài Reading, 3 phần Listening', 'Ghi lại dạng câu hay sai nhất và luyện riêng', 'Từ vựng: xong Chặng 2, bắt đầu Chặng 3'], 'Reading từ 18-20 trên 40 câu'],
-  ['Tháng 4', 14, 17, 'Writing và Speaking', ['Mỗi tuần 2 bài Task 1, 2 bài Task 2, đều sửa lại sau khi chấm', 'Ghi âm Speaking 10 phút mỗi ngày', 'Từ vựng: xong Chặng 3'], 'Viết đủ 250 từ trong 40 phút'],
-  ['Tháng 5', 18, 22, 'Đề đầy đủ, bấm giờ', ['Mỗi tuần 1 đề trọn bộ, 1 buổi chỉ để xem lại lỗi', 'Nhờ giáo viên chấm ít nhất 2 bài Writing', 'Từ vựng: học Chặng 4'], 'Reading và Listening từ 24 trên 40 câu'],
-  ['Tháng 6', 23, 26, 'Nước rút', ['Mỗi tuần 2 đề trọn bộ', 'Từ vựng: xong Chặng 4, tuần cuối chỉ ôn thẻ cũ'], 'Mục tiêu 6.0-6.5: Reading, Listening khoảng 23-29 trên 40 câu'],
+  ['Tháng 2', 5, 9, 'Làm quen đề', ['Từ vựng: xong Chặng 2, lướt nhanh từ đã biết', 'Mỗi tuần 1 bài Reading, 1 bài Listening, không bấm giờ', 'Mỗi tuần viết 2 đoạn và nhờ Claude chấm'], 'Đạt khoảng band 4.0-4.5 khi làm đề'],
+  ['Tháng 3', 10, 13, 'Reading và Listening', ['Mỗi tuần 3 bài Reading, 3 phần Listening', 'Ghi lại dạng câu hay sai nhất và luyện riêng', 'Từ vựng: học Chặng 3'], 'Reading từ 18-20 trên 40 câu'],
+  ['Tháng 4', 14, 17, 'Writing và Speaking', ['Mỗi tuần 2 bài Task 1, 2 bài Task 2, đều sửa lại sau khi chấm', 'Ghi âm Speaking 10 phút mỗi ngày', 'Từ vựng: xong Chặng 3, bắt đầu Chặng 4'], 'Viết đủ 250 từ trong 40 phút'],
+  ['Tháng 5', 18, 22, 'Đề đầy đủ, bấm giờ', ['Mỗi tuần 1 đề trọn bộ, 1 buổi chỉ để xem lại lỗi', 'Nhờ giáo viên chấm ít nhất 2 bài Writing', 'Từ vựng: xong Chặng 4'], 'Reading và Listening từ 24 trên 40 câu'],
+  ['Tháng 6', 23, 26, 'Nước rút', ['Mỗi tuần 2 đề trọn bộ', 'Từ vựng: học Chặng 5 được đến đâu hay đến đó, tuần cuối chỉ ôn thẻ cũ'], 'Mục tiêu 6.0-6.5: Reading, Listening khoảng 23-29 trên 40 câu'],
 ];
 const dateText = (t) => new Date(t).toLocaleDateString('vi-VN');
 function planNow() {
@@ -328,7 +347,7 @@ function planPage() {
   <p class="warn"><strong>Muốn lên 6.0-6.5, cả tuần nên học khoảng 12 giờ.</strong> Bạn chia thế nào cũng được, ngày ít ngày nhiều. Nếu cả tuần chỉ học 3-6 giờ, mức thực tế hơn là khoảng 4.5-5.0. Hôm nào bận nhất, hãy ôn thẻ 15 phút để không quên từ cũ.</p>
   <h2>Học hôm nay</h2><div class="panel">${dayPlanner()}</div>
   <h2>Sáu chặng</h2><ol class="plan">${PLAN.map(([m, a, b, name, todo, goal]) => `<li class="${p && p.week >= a && p.week <= b ? 'now' : ''}"><small>${m}, tuần ${a}-${b}</small><h3>${name}</h3><ul>${todo.map((x) => `<li>${x}</li>`).join('')}</ul><p><b>Mốc kiểm tra:</b> ${goal}</p></li>`).join('')}</ol>
-  <p class="soft">Web hiện có hơn 5.000 từ và 1 bộ đề. Chặng 1-4 là phần cần cho 6.0-6.5, Chặng 5-6 học thêm nếu còn thời gian. Từ tháng 3, bạn cần thêm đề từ sách Cambridge IELTS.</p>`;
+  <p class="soft">Web hiện có hơn 6.000 từ, 4 bài Reading và 2 phần Listening. Chặng 1-5 là phần cần cho 6.0-6.5, Chặng 6-8 học thêm nếu còn thời gian. Từ tháng 3, bạn cần thêm đề: xem <a href="#/de">link đề miễn phí chính thức</a> hoặc sách Cambridge IELTS.</p>`;
   if (!p) $('#begin').onclick = () => { state.plan = { t: Date.now(), start: Date.now() }; save(); planPage(); };
 }
 const NAMES = { g: 'Ngữ pháp', v: 'Từ vựng', ...SKILL };
@@ -338,10 +357,10 @@ function skillsPage() {
 }
 function stagesHtml() {
   const next = packs[nextPack()];
-  return `<h2>Kho từ theo chặng</h2><p class="soft">Mỗi nhóm 20 từ. Chặng 1-4 là phần cần cho 6.0-6.5, Chặng 5-6 học thêm nếu còn thời gian.</p>${stages.map((s, n) => {
+  return `<h2>Kho từ theo chặng</h2><p class="soft">Mỗi nhóm 20 từ. Chặng 1-5 là phần cần cho 6.0-6.5, Chặng 6-8 học thêm nếu còn thời gian.</p>${stages.map((s, n) => {
     const got = s.packs.filter((p) => done('t', p.id)).length;
     return `<details class="stage" ${s.packs.includes(next) ? 'open' : ''}><summary><b>Chặng ${n + 1}: ${s.t}</b><span class="soft">${s.packs.length * 20} từ, xong ${got}/${s.packs.length} nhóm</span><span class="meter" aria-hidden="true"><i style="width:${(got / s.packs.length) * 100}%"></i></span></summary>
-    <ol class="rows">${s.packs.map((p) => row(`#/tu/${packs.indexOf(p) + 1}`, done('t', p.id) ? 1 : 0, p.t, '20 từ')).join('')}</ol></details>`;
+    ${stageSrc(s)}<ol class="rows">${s.packs.map((p) => row(`#/tu/${packs.indexOf(p) + 1}`, done('t', p.id) ? 1 : 0, p.t, '20 từ')).join('')}</ol></details>`;
   }).join('')}`;
 }
 function listPage(k) {
@@ -406,7 +425,7 @@ function practice(top, s, key, onDone, back) {
     <div class="track"><div class="meter" aria-hidden="true"><i id="bar"></i></div><small id="pos"></small></div>
     <div class="seg" role="group" aria-label="Tốc độ đọc">${[[0.7, 'Chậm'], [0.85, 'Vừa'], [1, 'Như thi']].map(([v, l]) => `<button data-rate="${v}" aria-pressed="${v === 0.85}">${l}</button>`).join('')}</div></div>
     <p class="soft">Đọc trước câu hỏi. Lúc này bạn nghe bao nhiêu lần cũng được. Lời thoại hiện ra sau khi chấm bài.</p>${questions}`
-    : `<div class="split"><div class="text pane" lang="en" tabindex="0" role="region" aria-label="Bài đọc">${esc(s.p.trim())}</div><div>${questions}</div></div>`}`;
+    : `<div class="split"><div class="text pane" lang="en" tabindex="0" role="region" aria-label="Bài đọc">${esc(s.p.trim())}${s.src ? `\n\n<small lang="vi">Nguồn: <a href="${s.src[1]}" target="_blank" rel="noopener">${esc(s.src[0])}</a>. Đã rút gọn.</small>` : ''}</div><div>${questions}</div></div>`}`;
   if (listen) player(s.s);
   quiz($('#quiz'), s.q, (_res, score, out) => {
     const more = onDone(score);
@@ -621,6 +640,7 @@ function route() {
   else if (page === 'tai-khoan') accountPage();
   else if (page === 'de') { const e = EXAM.find((x) => x.id === n); if (e) examPage(e); else examList(); }
   else if (page === 'ke-hoach') planPage();
+  else if (page === 'nguon') sourcesPage();
   else if (page === 'tu' && packs[i]) packPage(i);
   else if (page === 'muc' && !n) skillsPage();
   else if (page === 'muc' && (SKILL[n] || n === 'g' || n === 'v')) listPage(n);

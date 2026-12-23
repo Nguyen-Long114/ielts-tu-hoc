@@ -21,7 +21,7 @@ days.forEach((d, i) => {
   else assert.equal(d.s.q.length, 5, at);
 });
 
-assert(new Set([...days.flatMap((d) => d.words), ...examWords, ...packs.flatMap((p) => p.words)].map((w) => w.en.toLowerCase())).size >= 5000);
+assert(new Set([...days.flatMap((d) => d.words), ...examWords, ...packs.flatMap((p) => p.words)].map((w) => w.en.toLowerCase())).size >= 6000);
 assert.equal(new Set(packs.map((p) => p.id)).size, packs.length, 'trùng id nhóm');
 assert.equal(packs.find((p) => p.id === 0).t, 'Tính cách'); // id cũ phải giữ nguyên
 for (const p of packs) {

@@ -8,15 +8,17 @@ import topics from './vocab2.js';
 import academic from './vocab3.js';
 import wider from './vocab4.js';
 import advanced from './vocab5.js';
+import frequent from './vocab6.js';
+import academic2 from './vocab7.js';
 
 const parse = (text) => text.trim().split('\n').map((l) => { const [en, vi, ex] = l.split('|'); return { en, vi, ex }; });
 export const days = [...d1, ...d2].map((d) => ({ ...d, words: parse(d.v.w) }));
 export const examWords = parse(examText);
-// [tên chặng, danh sách từ, id của nhóm đầu]. Tiến độ lưu theo id: không đổi id cũ, chặng mới lấy id chưa dùng.
+// [tên chặng, danh sách từ, id của nhóm đầu, nguồn nếu lấy từ nơi khác]. Tiến độ lưu theo id: không đổi id cũ, chặng mới lấy id chưa dùng.
 export const stages = [
-  ['Khởi động', starter, 50], ['Từ thông dụng', vocab, 0], ['Chủ đề IELTS', topics, 100],
-  ['Từ học thuật', academic, 200], ['Mở rộng', wider, 300], ['Nâng cao', advanced, 400],
-].map(([t, text, id]) => ({ t, packs: text.trim().split(/^# /m).filter(Boolean).map((p, i) => { const n = p.indexOf('\n'); return { id: id + i, t: p.slice(0, n).trim(), words: parse(p.slice(n)) }; }) }));
+  ['Khởi động', starter, 50], ['Từ hay gặp nhất', frequent, 500, 'NGSL 1.2'], ['Từ thông dụng', vocab, 0], ['Chủ đề IELTS', topics, 100],
+  ['Từ học thuật', academic, 200], ['Từ học thuật thêm', academic2, 600, 'NAWL 1.2'], ['Mở rộng', wider, 300], ['Nâng cao', advanced, 400],
+].map(([t, text, id, src]) => ({ t, src, packs: text.trim().split(/^# /m).filter(Boolean).map((p, i) => { const n = p.indexOf('\n'); return { id: id + i, t: p.slice(0, n).trim(), words: parse(p.slice(n)) }; }) }));
 export const packs = stages.flatMap((s) => s.packs);
 // Câu hỏi của đề: [câu hỏi, đáp án, giải thích, danh sách chọn, hướng dẫn của nhóm]
 export const exams = sets.map((e) => (e.groups ? { ...e, q: e.groups.flatMap((g) => g.q.map((x, n) => [...x, g.options, n ? '' : g.do])) } : e));

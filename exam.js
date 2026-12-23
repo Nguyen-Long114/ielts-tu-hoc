@@ -1,4 +1,4 @@
-// Đề luyện theo khuôn IELTS Academic, tự soạn. Cách ghi câu hỏi: xem data1.js.
+// Đề luyện theo khuôn IELTS Academic, câu hỏi tự soạn. Bài đọc có src là bài của cơ quan chính phủ Mỹ (thuộc phạm vi công cộng), đã rút gọn. Cách ghi câu hỏi: xem data1.js.
 // Thêm một kiểu: "@B" là chọn B trong danh sách options của nhóm.
 const PARAS = (s) => [...s].map((c) => [c, `Đoạn ${c}`]);
 
@@ -111,6 +111,78 @@ G   There are signs that attitudes are changing. A growing number of cities have
       ['Los Angeles has tried a light-coloured ___ on certain roads.', '=coating', 'Đoạn D: "a pale coating". Pale đồng nghĩa với light-coloured.'],
       ['During its first ten years, a tree gives very little ___.', '=shade', 'Đoạn E: "provides little shade for its first ten years".'],
       ['Many trees die because no money is set aside for water and ___.', '=maintenance', 'Đoạn E: "nobody has budgeted for water and maintenance".'],
+    ] },
+  ] },
+
+{ id: 'r3', k: 'R', t: 'Giant sequoias and fire', min: 20, src: ['Giant Sequoias and Fire, National Park Service (Mỹ)', 'https://www.nps.gov/seki/learn/nature/giant-sequoias-and-fire.htm'], tip: 'Mục tiêu band 6.5: đúng khoảng 9 trên 13 câu trong 20 phút. Đây là bài viết thật, nên có vài từ chuyên ngành. Gặp từ lạ thì đọc tiếp: bài thường giải thích ngay sau đó, trong ngoặc hoặc sau dấu gạch.', p: `
+A   To learn about the fire history of a sequoia grove, we need to go back in time much further than written or oral history records that span just one to two centuries. When trees can live for 2,000 to 3,000 years, it is important to understand the longer term history of fire in these forests, and how that history relates to climate. Many conifer tree species such as giant sequoias and pines can operate as "recorders" of fire events. When these trees are injured but not killed by fire, the healing process leaves accurate records as fire scars on their trunks. Each scar from a fire is associated with a specific tree ring. Thus, if the rings can be accurately dated to a calendar year, a record of fire scar dates can be created.
+
+B   Dendrochronologists (scientists who use tree rings to date events) have produced chronologies of fire events for five different giant sequoia groves in the southern Sierra Nevada. In general, fires occurred more frequently during dry stretches of time and less frequently during wetter time frames. In the park's Giant Forest grove, widespread fires occurred at intervals ranging from about 6 to 35 years, depending on the time period. Fire occurred with the highest frequency at four of the five studied groves during the warm and drought-prone period from the years 800 to 1300.
+
+C   During the century from the late 1800s until the late 1900s, fire was rare in many giant sequoia groves due to land use changes and many decades of fire suppression. What were the consequences for giant sequoias? Were there enough young trees to replace the older ones in future years? Scientists extracted pencil-width cores from 659 giant sequoias in three groves. They sanded these cores and used the tree rings to age the trees. They determined how many trees established each century between 500 B.C. through the 1900s and learned that the population was stable or increasing up through the 1800s. But in the 1900s, there was a massive failure of giant sequoia reproduction.
+
+D   Why? Without fire, conditions did not favor growth and survival of young sequoias. Before the arrival of European settlers in the mid-1800s, successful establishment of mature sequoias depended on fires intense enough to kill the tree canopy in small areas, allowing enough light for young sequoias to grow and thrive. Giant sequoias are a pioneer species: they are among the first to take root after a disturbance occurs. Another consequence of the lack of periodic fire is that burnable material, or fuel, accumulates. When trees and shrubs become more dense and logs, sticks, and fallen leaves or needles build up on the ground, higher severity fire is more likely to occur.
+
+E   As park managers learned about the importance of fire to giant sequoias, they began to gradually bring fire back to giant sequoia groves through prescribed fire. Prescribed fire is a planned fire ignited under optimal conditions by qualified park staff. It may be used to restore fire-dependent species, to create diverse habitats for plants and animals, or to reduce fuels and prevent a destructive fire. One part of managing a prescribed fire is monitoring the fire's behavior: what is it burning, how high are the flames, what is the rate of spread, and what are the weather conditions. This helps fire staff predict and manage the fire's spread.
+
+F   Large wildfires that had unprecedented impacts on giant sequoia groves burned within and near Sequoia and Kings Canyon National Parks in 2020 and 2021. While these fires appear to have burned at low severity in most of the sequoia grove area, a large number of sequoias were killed, particularly in areas of high to moderate severity fire. Taken together, these fires are estimated to have killed 13 to 19 percent of the large giant sequoias in the entire Sierra Nevada population. In some areas that burned during these fires, previous prescribed fire work appears to have reduced fire severity. One example is the Garfield Grove, where managers did a prescribed burn in 1985.
+
+G   Prescribed burning continues today, and where burns reduce the density of smaller trees and create sunlit gaps, young sequoia trees are taking root. One century of missed reproduction is not enough to threaten the future of these long-lived trees. But it remains a high priority to sustain frequent enough fire in these forests to produce many young sequoias and to reduce fuels, helping these groves be more resilient to the impacts of a warming climate and high-severity wildfire. Enough young trees must survive the challenges of insects, disease, drought, and occasional fire to become the monarch giant sequoias for future generations to enjoy. Even as fire gives birth to the next generation of sequoias, it can also play a role in the death of a big tree. Many large trees will eventually die by falling, triggered by wind or heavy snow, and often weakened by centuries of fire.`,
+  groups: [
+    { do: 'Questions 1-5. Choose the correct heading for each paragraph. There are more headings than you need.', options: [['i', 'i. A century without enough new trees'], ['ii', 'ii. Fire that is started on purpose'], ['iii', 'iii. How trees keep a record of the past'], ['iv', 'iv. The link between dry weather and fire'], ['v', 'v. Why young sequoias need fire'], ['vi', 'vi. Recent losses on a new scale'], ['vii', 'vii. The cost of fighting fires']], q: [
+      ['Paragraph A', '@iii', '"recorders of fire events": vết sẹo cháy nằm trong từng vòng gỗ, nên cây lưu lại quá khứ.'],
+      ['Paragraph B', '@iv', '"fires occurred more frequently during dry stretches of time".'],
+      ['Paragraph C', '@i', '"in the 1900s, there was a massive failure of giant sequoia reproduction".'],
+      ['Paragraph E', '@ii', '"Prescribed fire is a planned fire". Planned được viết lại thành on purpose.'],
+      ['Paragraph F', '@vi', '"unprecedented impacts" và số cây chết. Unprecedented là chưa từng có. Tiêu đề v thuộc đoạn D.'],
+    ] },
+    { do: 'Questions 6-9. TRUE, FALSE or NOT GIVEN?', q: [
+      ['Written records are enough to show the full fire history of a sequoia grove.', 'F', 'Đoạn A: cần đi xa hơn "much further than written or oral history records".'],
+      ['The number of sequoias was falling before the 1900s.', 'F', 'Đoạn C: "the population was stable or increasing up through the 1800s".'],
+      ['Prescribed fires are more expensive than putting out wildfires.', 'N', 'Bài không so sánh chi phí.'],
+      ['The missing century of young trees will not by itself destroy the species.', 'T', 'Đoạn G: "One century of missed reproduction is not enough to threaten the future of these long-lived trees".'],
+    ] },
+    { do: 'Questions 10-13. Complete the summary. Choose ONE WORD ONLY from the passage for each answer.', q: [
+      ['When a tree survives a fire, the burn leaves a ___ which can be dated.', '=scar', 'Đoạn A: "Each scar from a fire is associated with a specific tree ring".'],
+      ['Intense fires kill part of the canopy, so that more ___ reaches young trees.', '=light', 'Đoạn D: "allowing enough light for young sequoias to grow".'],
+      ['If there are no regular fires, ___ builds up and later fires are more severe.', '=fuel', 'Đoạn D: "burnable material, or fuel, accumulates". Accumulate đồng nghĩa với build up.'],
+      ['Old trees often come down because of wind or heavy ___.', '=snow', 'Đoạn G: "triggered by wind or heavy snow".'],
+    ] },
+  ] },
+
+{ id: 'r4', k: 'R', t: 'What the honeybees noticed', min: 20, src: ['Buzzing about Climate Change, Rebecca Lindsey, NASA Earth Observatory, 2007', 'https://science.nasa.gov/earth/earth-observatory/buzzing-about-climate-change/'], tip: 'Mục tiêu band 6.5: đúng khoảng 9 trên 13 câu trong 20 phút. Bài viết thật, nên có nhiều lời trích dẫn. Khi gặp câu hỏi về ý kiến, hãy tìm đúng người nói câu đó. Bài viết năm 2007.', p: `
+A   Several years ago, NASA oceanographer and amateur beekeeper Wayne Esaias realized he was overhearing a story about climate change, and it was coming from his bees. The 25-year NASA veteran has made a career studying patterns of plant growth in the world's oceans, first from ships, then from aircraft, and finally from satellites. But for the past year, he has been preoccupied with his bee hives, which started as a family project around 1990 when his son was in the Boy Scouts. According to his honeybees, big changes are underway in Maryland forests. The most important event in the life of flowering plants and their pollinators, flowering itself, is happening much earlier in the year than it used to.
+
+B   Europeans imported the honeybee along with most of our food crops when they came to America more than 400 years ago. When it comes to America's agricultural productivity, it is almost impossible to overestimate how dependent we have become on honeybees. Some crops, such as the 700,000 acres of almonds in California, can only be pollinated by honeybees. In addition, our industrial-scale system of crop production hinges on huge numbers of pollinators being available in a very limited window of time, sometimes as short as a few days. That kind of uniformity is not natural for native pollinators, which need a diverse and season-long food supply.
+
+C   From spring until fall, worker bees forage from dawn until twilight over a radius of up to about 5 kilometers from the hive, bringing back pollen and nectar from plants that are blooming. They turn the nectar into honey, which feeds the colony in the winter. As the bees stockpile honey, the hive weight goes up. "During the peak of the nectar flow, a good, strong colony can gain 10 to 20 pounds in one day," Esaias says. For the remainder of the year, the weight of the hive dwindles as bees sustain themselves on what they have stored. When the family collected their first hives, they were also given a large rectangular scale, and it was only later that Esaias realized what an important tool it was for checking the health of the colony.
+
+D   "Nearly every night in the spring and summer someone would go out and weigh the hives," he said. "And I guess just because I am a scientist, I started writing these things down." One day he decided to plot the records on a graph, just out of curiosity. Although there was a lot of variability from year to year, there was a very noticeable long-term trend, with flowering and nectar flows getting earlier and earlier. He then found two older sets of data from the same area, one of them from 1922-23. Once he had adjusted for differences in elevation, the comparison showed an advance in peak flowering time of almost a month.
+
+E   Esaias thinks that urbanization is mostly responsible for the changes. Urbanization creates a heat island, an area where surface temperatures are much higher than surrounding rural areas. Pavement, less soil moisture, air pollution, and heat generated by energy use can raise city temperatures as much as 10 degrees Fahrenheit (6 degrees Celsius) over surrounding areas. As cities get bigger, the urban heat island expands, too, and as temperatures rise, spring comes earlier. This would explain why flowering in Washington, D.C. seems to have been affected about 15 years before the trees near his own home, which is farther out from the city.
+
+F   The fertility of most flowering plants, including nearly all fruits and vegetables, depends on pollination by animals. Some species of pollinators have evolved together with one species of plant, and the two time their cycles to coincide. The concern is that in thousands of cases, we do not really know what cues plants and pollinators use to manage this. According to ecologist David Inouye of the University of Maryland, some pairs in a particular area likely respond to the same cues, and will react similarly to climate change. But other pairs use different cues, the pollinator emerging in response to air temperature, for example, while the plant flowers in response to snow melt. Migratory pollinators, like hummingbirds, seem to be particularly at risk.
+
+G   A national network of honeybee hives equipped with scales, Esaias believes, would reveal when flowering occurs now and help us better predict how ecosystems will adapt in the future. The area in which a hive's worker bees forage is the same size that many climate models use, and it also matches the scale of satellite images of vegetation. Such images are an excellent general indicator of seasonal change, but by themselves they do not show when plants are flowering. "The best part," Esaias says, "is that the observers we need are already out there! The bees are already collecting these data for us."`,
+  groups: [
+    { do: 'Questions 1-4. Which paragraph contains the following information?', options: PARAS('ABCDEFG'), q: [
+      ['a reason why changes were seen in the city before the countryside', '@E', 'Đoạn E: đảo nhiệt lan dần ra ngoài, nên Washington bị ảnh hưởng trước khoảng 15 năm.'],
+      ['a limitation of pictures taken from space', '@G', 'Đoạn G: ảnh vệ tinh "do not show when plants are flowering".'],
+      ['a crop that relies completely on one kind of insect', '@B', 'Đoạn B: hạnh nhân ở California "can only be pollinated by honeybees".'],
+      ['a comparison between new and much older measurements', '@D', 'Đoạn D: so với số liệu năm 1922-23.'],
+    ] },
+    { do: 'Questions 5-8. Choose the correct answer, A, B, C or D.', q: [
+      ['What was Wayne Esaias\'s main field of work?', ['plant growth in the oceans', 'the behaviour of insects', 'the design of satellites', 'farming in Maryland'], 'Đoạn A: "made a career studying patterns of plant growth in the world\'s oceans". Nuôi ong chỉ là việc nghiệp dư (amateur).'],
+      ['Why are native pollinators poorly suited to large farms?', ['They need varied food over a whole season.', 'They cannot fly far enough.', 'They are killed by honeybees.', 'They only visit almond trees.'], 'Đoạn B: "need a diverse and season-long food supply". Diverse đồng nghĩa với varied.'],
+      ['Why did Esaias first put his records on a graph?', ['He was simply curious.', 'NASA had asked for the data.', 'His son needed it for school.', 'He wanted to prove a theory.'], 'Đoạn D: "just out of curiosity".'],
+      ['What does David Inouye suggest about plants and pollinators?', ['Not all pairs will react to climate change in the same way.', 'Most pairs have already separated.', 'Pollinators adapt faster than plants.', 'Snow melt affects every species equally.'], 'Đoạn F: một số cặp phản ứng giống nhau, "But other pairs use different cues".'],
+    ] },
+    { do: 'Questions 9-13. Complete the sentences. Choose ONE WORD ONLY from the passage for each answer.', q: [
+      ['Bees change nectar into ___, which they eat in the winter.', '=honey', 'Đoạn C: "They turn the nectar into honey, which feeds the colony in the winter".'],
+      ['The amount of stored food can be judged from the ___ of the hive.', '=weight', 'Đoạn C: "As the bees stockpile honey, the hive weight goes up".'],
+      ['Before comparing the figures, Esaias allowed for differences in ___.', '=elevation', 'Đoạn D: "adjusted for differences in elevation". Allow for ở đây là tính đến.'],
+      ['Birds such as hummingbirds may be in danger because they are ___.', '=migratory', 'Đoạn F: "Migratory pollinators, like hummingbirds, seem to be particularly at risk".'],
+      ['Esaias would like to see a national ___ of hives with scales.', '=network', 'Đoạn G: "A national network of honeybee hives equipped with scales".'],
     ] },
   ] },
 
