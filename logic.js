@@ -10,6 +10,8 @@ import wider from './vocab4.js';
 import advanced from './vocab5.js';
 import frequent from './vocab6.js';
 import academic2 from './vocab7.js';
+import inText from './vocab8.js';
+import { families as familyText, verbs as verbText, nouns as nounText } from './forms.js';
 
 const parse = (text) => text.trim().split('\n').map((l) => { const [en, vi, ex] = l.split('|'); return { en, vi, ex }; });
 export const days = [...d1, ...d2].map((d) => ({ ...d, words: parse(d.v.w) }));
@@ -17,7 +19,7 @@ export const examWords = parse(examText);
 // [tên chặng, danh sách từ, id của nhóm đầu, nguồn nếu lấy từ nơi khác]. Tiến độ lưu theo id: không đổi id cũ, chặng mới lấy id chưa dùng.
 export const stages = [
   ['Khởi động', starter, 50], ['Từ hay gặp nhất', frequent, 500, 'NGSL 1.2'], ['Từ thông dụng', vocab, 0], ['Chủ đề IELTS', topics, 100],
-  ['Từ học thuật', academic, 200], ['Từ học thuật thêm', academic2, 600, 'NAWL 1.2'], ['Mở rộng', wider, 300], ['Nâng cao', advanced, 400],
+  ['Từ học thuật', academic, 200], ['Từ học thuật thêm', academic2, 600, 'NAWL 1.2'], ['Mở rộng', wider, 300], ['Nâng cao', advanced, 400], ['Từ trong bài và đề', inText, 700],
 ].map(([t, text, id, src]) => ({ t, src, packs: text.trim().split(/^# /m).filter(Boolean).map((p, i) => { const n = p.indexOf('\n'); return { id: id + i, t: p.slice(0, n).trim(), words: parse(p.slice(n)) }; }) }));
 export const packs = stages.flatMap((s) => s.packs);
 // Câu hỏi của đề: [câu hỏi, đáp án, giải thích, danh sách chọn, hướng dẫn của nhóm]
@@ -50,4 +52,134 @@ export function merge(a, b) {
   const out = { ...a };
   for (const [k, v] of Object.entries(b || {})) if (!out[k] || (v?.t ?? 0) > (out[k].t ?? 0)) out[k] = v;
   return out;
+}
+
+/* ---------- Họ từ và dạng từ ---------- */
+const rowsOf = (text) => text.trim().split('\n');
+const POS = { n: 'danh từ', v: 'động từ', a: 'tính từ', adv: 'trạng từ' };
+export const families = rowsOf(familyText).map((l) => {
+  const [words, sentence] = l.split('|');
+  const forms = words.split(';').map((x) => { const [en, pos, ...vi] = x.split(' '); return { en, pos: POS[pos], vi: vi.join(' ') }; });
+  return { base: forms[0].en, forms, sentence, answer: sentence.match(/\*(.+)\*/)[1].toLowerCase() };
+});
+const verbs = rowsOf(verbText).map((l) => { const [base, v2, v3, ...vi] = l.split(' '); return { base, 2: v2.split('/'), 3: v3.split('/'), vi: vi.join(' ') }; });
+const nouns = rowsOf(nounText).map((l) => { const [base, p, ...vi] = l.split(' '); return { base, p: [p], vi: vi.join(' ') }; });
+const irregulars = [...verbs, ...nouns];
+const tens = (kind, name, list, keys) => Array.from({ length: Math.ceil(list.length / 10) }, (_, i) => { const items = list.slice(i * 10, i * 10 + 10); return { id: `${kind}${i + 1}`, kind, t: `${name} ${i + 1}`, items, keys: items.flatMap(keys) }; });
+export const formPages = [
+  ...tens('f', 'Họ từ', families, (f) => [`f:${f.base}`]),
+  ...tens('v', 'Động từ bất quy tắc', verbs, (v) => [`i:${v.base}:2`, `i:${v.base}:3`]),
+  ...tens('n', 'Danh từ số nhiều', nouns, (n) => [`i:${n.base}:p`]),
+];
+const familyOfBase = new Map(families.map((f) => [f.base, f]));
+const irregularOf = new Map(irregulars.map((x) => [x.base, x]));
+const familyOf = new Map(families.flatMap((f) => f.forms.map((x) => [x.en, f])));
+export const formsText = (x) => (x.p ? `${x.base}, số nhiều: ${x.p[0]}` : `${x.base}, ${x[2].join('/')}, ${x[3].join('/')}`);
+export const related = (en) => ({ family: familyOf.get(en), irregular: irregularOf.get(en) });
+
+// key: "f:decide", "i:go:2", "i:go:3", "i:child:p". typed: tự gõ thay vì trắc nghiệm.
+export function formQuestion(key, typed) {
+  const [type, base, slot] = key.split(':');
+  if (type === 'f') {
+    const f = familyOfBase.get(base);
+    if (!f) return undefined;
+    const right = f.forms.find((x) => x.en === f.answer);
+    const other = f.answer.replace(/is(e|ed|ation|ing)$/, 'iz$1');
+    return [`${f.sentence.replace(/\*.+\*/, '___')} (${base})`, typed ? `=${f.answer}${other === f.answer ? '' : `|${other}`}` : [f.answer, ...f.forms.filter((x) => x !== right).slice(0, 2).map((x) => x.en)], `${right.en} là ${right.pos}: ${right.vi}.`];
+  }
+  const x = irregularOf.get(base);
+  const right = x?.[slot];
+  if (!right) return undefined;
+  const ask = { 2: `Quá khứ (V2) của "${base}" là gì?`, 3: `Quá khứ phân từ (V3) của "${base}" là gì?`, p: `Số nhiều của "${base}" là gì?` }[slot];
+  const regular = slot === 'p' ? [`${base}s`, `${base}es`, base] : [...x[slot === '2' ? 3 : 2], base.endsWith('e') ? `${base}d` : /[^aeiou][aeiou][bdgnpt]$/.test(base) ? `${base}${base.at(-1)}ed` : `${base}ed`, base, `${base}s`];
+  return [ask, typed ? `=${right.join('|')}` : [right[0], ...[...new Set(regular)].filter((w) => !right.includes(w)).slice(0, 2)], `${formsText(x)}. Nghĩa: ${x.vi}.`];
+}
+
+/* ---------- Tra từ ---------- */
+export const byWord = new Map([...days.flatMap((d) => d.words), ...examWords, ...packs.flatMap((p) => p.words)].map((w) => [w.en, w]));
+export const dict = new Map(byWord);
+for (const f of families) for (const x of f.forms) if (!dict.has(x.en)) dict.set(x.en, { en: x.en, vi: `${x.vi} (${x.pos})`, ex: x.en === f.answer ? f.sentence.replace(/\*/g, '') : '' });
+for (const x of irregulars) if (!dict.has(x.base)) dict.set(x.base, { en: x.base, vi: x.vi, ex: '' });
+// Từ ngữ pháp và từ ghép chỉ cần để tra, không cần thẻ học riêng.
+const EXTRA = `a|một (mạo từ)|a book
+check|kiểm tra|check your answers
+tend|có xu hướng|people tend to forget
+programme|chương trình|a training programme
+English|tiếng Anh|speak English
+self|bản thân|your true self
+conditioner|điều hòa (air conditioner)|an air conditioner`;
+for (const w of parse(EXTRA)) if (!dict.has(w.en)) dict.set(w.en, w);
+const lower = new Map([...dict.values()].map((w) => [w.en.toLowerCase(), w]));
+const baseOf = new Map();
+for (const x of irregulars) for (const w of [...(x[2] || []), ...(x[3] || []), ...(x.p || [])]) if (w !== x.base) baseOf.set(w, x.base);
+const SMALL = { an: 'a', me: 'I', repaid: 'repay', panicked: 'panic', farther: 'far', centre: 'center', centres: 'center', am: 'be', is: 'be', are: 'be', has: 'have', does: 'do', better: 'good', best: 'good', worse: 'bad', worst: 'bad', "didn't": 'did', "don't": 'do', program: 'programme', programs: 'programme' };
+const ENDINGS = [[/ies$/, 'y'], [/es$/, ''], [/s$/, ''], [/ied$/, 'y'], [/ed$/, ''], [/ed$/, 'e'], [/ing$/, ''], [/ing$/, 'e'], [/(.)\1(ed|ing|er|est)$/, '$1'], [/ier$/, 'y'], [/iest$/, 'y'], [/er$/, ''], [/er$/, 'e'], [/est$/, ''], [/est$/, 'e'], [/ily$/, 'y'], [/ly$/, ''], [/ly$/, 'le']];
+const BRITISH = [[/or(s?)$/, 'our$1'], [/iz(e|ed|es|ing|ation)$/, 'is$1'], [/er(s?)$/, 're$1']];
+// Tìm từ gốc của một từ trong bài: tối đa hai kết quả (ví dụ "found": thành lập, và quá khứ của "find").
+export function lookup(raw) {
+  const word = raw.toLowerCase().replace(/[’‘]/g, "'").replace(/^[^a-z]+|[^a-z]+$/g, '').replace(/'s$/, '');
+  if (!word) return [];
+  const spellings = [word, ...BRITISH.filter(([re]) => re.test(word)).map(([re, to]) => word.replace(re, to))];
+  const direct = [word, baseOf.get(word), SMALL[word]].map((w) => lower.get(w)).filter(Boolean);
+  if (direct.length) return [...new Set(direct)].slice(0, 2);
+  for (const s of spellings) {
+    for (const w of [s, ...ENDINGS.filter(([re]) => re.test(s)).map(([re, to]) => s.replace(re, to))]) {
+      const hit = lower.get(w) || lower.get(baseOf.get(w));
+      if (hit) return [hit];
+    }
+  }
+  return [];
+}
+
+/* ---------- Chép chính tả ---------- */
+const NUMBERS = Object.fromEntries('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ').map((w, i) => [w, String(i)]).concat('thirty forty fifty sixty seventy eighty ninety'.split(' ').map((w, i) => [w, String(i * 10 + 30)])));
+const plainWord = (w) => { const x = w.toLowerCase().replace(/[’‘]/g, "'").normalize('NFD').replace(/[^a-z0-9']/g, ''); return NUMBERS[x] ?? x; };
+const wordsOf = (s) => s.split(/[\s-]+/).filter((w) => plainWord(w));
+// Tách lời thoại thành từng câu, bỏ câu đánh vần tên hoặc đọc số điện thoại, gộp câu quá ngắn.
+export function sentences(lines) {
+  return lines.flatMap(([who, text]) => {
+    const out = [];
+    for (const s of text.split(/(?<=[.!?])\s+(?=[A-Z0-9])/)) {
+      if (out.length && wordsOf(out.at(-1)).length < 4) out[out.length - 1] += ` ${s}`; else out.push(s);
+    }
+    if (out.length > 1 && wordsOf(out.at(-1)).length < 3) out.push(`${out.splice(-2, 1)[0]} ${out.pop()}`);
+    return out.filter((s) => !/\b\w,? \w,? \w\b/.test(s)).map((s) => [who, s]);
+  });
+}
+// Vị trí các từ bị che trong câu: khoảng một phần năm số từ, ưu tiên từ dài.
+export function blanks(text) {
+  const words = text.split(' ');
+  const long = words.map((w, i) => [plainWord(w).length, i]).filter(([n]) => n >= 4).map(([, i]) => i);
+  const pool = long.length ? long : [words.reduce((best, w, i) => (plainWord(w).length > plainWord(words[best]).length ? i : best), 0)];
+  const n = Math.min(pool.length, Math.max(1, Math.round(words.length / 5)));
+  return Array.from({ length: n }, (_, i) => pool[Math.floor(((i + 0.5) * pool.length) / n)]);
+}
+export const sameWord = (a, b) => plainWord(a) === plainWord(b);
+// So câu gõ với câu gốc theo dãy từ chung dài nhất, để thiếu một từ không làm sai cả phần sau.
+export function compareText(answer, given) {
+  const a = wordsOf(answer);
+  const b = wordsOf(given);
+  const L = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i][j] = sameWord(a[i], b[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const words = [];
+  const extra = [];
+  let j = 0;
+  for (let i = 0; i < a.length; i++) {
+    while (j < b.length && !sameWord(a[i], b[j]) && L[i][j + 1] === L[i][j]) extra.push(b[j++]);
+    const ok = j < b.length && sameWord(a[i], b[j]);
+    words.push([a[i], ok]);
+    if (ok) j++;
+  }
+  extra.push(...b.slice(j));
+  return { words, extra, score: L[0][0] / Math.max(a.length, b.length, 1) };
+}
+
+/* ---------- Kết quả Claude chấm ---------- */
+export function parseGrade(text) {
+  const all = text.normalize('NFC').replace(/[*_`]/g, '');
+  const tail = all.slice(Math.max(0, all.lastIndexOf('KẾT QUẢ')));
+  const band = Number(tail.match(/band[^\d\n]{0,30}(\d(?:[.,]\d)?)/i)?.[1].replace(',', '.'));
+  const errors = tail.split('\n').map((l) => l.replace(/^\s*(?:[-•]|\d+[.)])?\s*(?:lỗi(?:\s*\d+)?\s*:)?\s*/i, '').split(/\s*(?:=>|→)\s*/).map((x) => x.trim()))
+    .filter((p) => p.length > 1 && p[0] && p[1]).slice(0, 5).map(([wrong, right, why = '']) => [wrong, right, why]);
+  return { band: band >= 0 && band <= 9 ? band : null, errors };
 }

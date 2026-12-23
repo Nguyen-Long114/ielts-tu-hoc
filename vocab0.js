@@ -504,4 +504,46 @@ sorry|xin lỗi|sorry, I am late
 welcome|chào mừng|welcome to Hanoi
 of course|tất nhiên|of course you can
 excuse me|xin lỗi (để hỏi)|excuse me, where is the bank
+# Số đếm 1
+zero|số không|zero degrees
+two|hai|two brothers
+three|ba|three meals a day
+four|bốn|four seasons
+five|năm (số 5)|five fingers
+six|sáu|six eggs
+seven|bảy|seven days a week
+eight|tám|eight hours of sleep
+nine|chín (số 9)|nine o'clock
+ten|mười|ten minutes
+eleven|mười một|eleven players
+twelve|mười hai|twelve months
+thirteen|mười ba|thirteen years old
+fourteen|mười bốn|fourteen days
+fifteen|mười lăm|fifteen minutes
+sixteen|mười sáu|sixteen students
+seventeen|mười bảy|seventeen pages
+eighteen|mười tám|eighteen years old
+nineteen|mười chín|nineteen people
+twenty|hai mươi|twenty pounds a month
+# Số đếm 2
+thirty|ba mươi|thirty students
+forty|bốn mươi|forty questions
+fifty|năm mươi|fifty dollars
+sixty|sáu mươi|sixty minutes
+seventy|bảy mươi|seventy kilometres
+eighty|tám mươi|eighty people
+ninety|chín mươi|ninety minutes
+hundred|một trăm|a hundred years
+thousand|một nghìn|a thousand words
+million|một triệu|a million people
+billion|một tỷ|a billion dollars
+fourth|thứ tư|the fourth floor
+fifth|thứ năm (vị trí)|the fifth lesson
+sixth|thứ sáu (vị trí)|the sixth month
+seventh|thứ bảy (vị trí)|the seventh day
+eighth|thứ tám|the eighth question
+ninth|thứ chín|the ninth chapter
+tenth|thứ mười|the tenth time
+twelfth|thứ mười hai|the twelfth month
+twentieth|thứ hai mươi|the twentieth of March
 `;

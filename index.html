@@ -19,6 +19,7 @@
     <a href="#/" data-i="home">Hôm nay</a>
     <a href="#/ke-hoach" data-i="plan" class="sk">Kế hoạch 6 tháng</a>
     <a href="#/on-tap" data-i="cards">Ôn tập<b id="due"></b></a>
+    <a href="#/so-loi" data-i="note" class="sk near">Sổ lỗi sai<b id="errs"></b></a>
     <a href="#/de" data-i="target">Luyện đề<b id="exam"></b></a>
     <a href="#/muc" data-i="grid" class="only-phone">Kỹ năng</a>
     <a href="#/muc/g" data-i="g" class="sk">Ngữ pháp<b data-k="g"></b></a>
@@ -31,6 +32,7 @@
   </nav>
 </header>
 <main id="app" tabindex="-1"></main>
+<div id="pop" role="region" aria-label="Nghĩa của từ" aria-live="polite" hidden></div>
 <p id="toast" role="status"></p>
 <noscript>Trang này cần JavaScript để chạy.</noscript>
 <script type="module" src="app.js"></script>

@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { days, exams, examWords, packs, grade, dueAfter, isRight, merge } from './logic.js';
+import { days, exams, examWords, packs, families, formPages, formQuestion, lookup, sentences, blanks, compareText, parseGrade, grade, dueAfter, isRight, merge } from './logic.js';
 
 assert.equal(days.length, 20);
 const seen = new Set();
@@ -57,4 +57,30 @@ assert(!isRight('=20', '200'));
 assert(!isRight('=went', ''));
 
 assert.deepEqual(merge({ a: { t: 2 }, b: { t: 1 } }, { a: { t: 1 }, b: { t: 3 }, c: { t: 1 } }), { a: { t: 2 }, b: { t: 3 }, c: { t: 1 } });
+
+assert(families.length >= 300);
+assert.equal(new Set(families.map((f) => f.base)).size, families.length, 'trùng từ gốc');
+for (const f of families) assert(f.forms.length >= 3 && f.answer !== f.base && f.forms.some((x) => x.en === f.answer), `họ từ ${f.base}`);
+for (const k of formPages.flatMap((p) => p.keys)) {
+  const [, choices, why] = formQuestion(k);
+  assert(why && choices.length === 3 && new Set(choices).size === 3, k);
+  assert(choices.every((c, i) => isRight(formQuestion(k, true)[1], c) === (i === 0)), `${k}: đáp án nhiễu trùng đáp án đúng`);
+}
+assert.equal(formQuestion('i:go:9'), undefined);
+
+const found = (w) => lookup(w).map((x) => x.en);
+assert.deepEqual(found('found'), ['find']);
+assert.deepEqual(found('Cities,'), ['city']);
+assert.deepEqual(found('running'), ['run']);
+assert.deepEqual(found('behavior'), ['behaviour']);
+assert.deepEqual(found('Ebbinghaus'), []);
+// Mọi từ viết thường trong bài đọc đều phải tra được.
+for (const x of [...days.map((d) => d.s), ...exams].filter((d) => d.k === 'R')) for (const [w] of x.p.matchAll(/(?<![A-Za-z'’])[a-z][a-z'’]+/g)) assert(found(w).length, `chưa tra được: ${w}`);
+
+for (const x of [...days.map((d) => d.s), ...exams].filter((d) => d.k === 'L')) for (const [, s] of sentences(x.s)) assert(blanks(s).length && new Set(blanks(s)).size === blanks(s).length, s);
+assert.equal(compareText('It costs twenty pounds.', 'it costs 20 pounds').score, 1);
+assert.deepEqual(compareText('We have water here.', 'we water here').words.map((w) => w[1]), [true, false, true, true]);
+assert.equal(compareText('We have water here.', '').score, 0);
+assert.deepEqual(parseGrade('band 6.0\n**KẾT QUẢ**\n**Band: 5,5**\n- He go => He goes => thiếu s'), { band: 5.5, errors: [['He go', 'He goes', 'thiếu s']] });
+assert.equal(parseGrade('xin chào').band, null);
 console.log('Tất cả đều đạt');

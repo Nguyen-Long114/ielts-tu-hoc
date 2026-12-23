@@ -181,3 +181,16 @@ figure { margin: 1rem 0 .3rem; white-space: normal; } figcaption { font-size: .9
 .stage { margin: .7rem 0; } .stage summary { display: grid; grid-template-columns: 1fr auto; gap: .5rem 1rem; align-items: baseline; background: var(--panel); border: 1px solid var(--line); border-radius: .8rem; padding: .9rem 1.1rem; list-style: none; }
 .stage summary b { font-weight: 600; } .stage summary .soft { font-size: .9rem; } .stage summary .meter { grid-column: 1 / -1; display: block; } .stage[open] summary { border-color: var(--accent); }
 @media (max-width: 30rem) { .stage summary { grid-template-columns: 1fr; } }
+
+/* Tra từ, sổ lỗi, chép chính tả */
+nav .near { margin-top: 0 !important; }
+.look { display: flex; gap: .5rem; white-space: normal; margin-bottom: 1rem; } .look input { min-width: 0; } .look button { flex: none; } #look p { margin: 0 0 1rem; font-size: .94rem; line-height: 1.5; }
+#pop { position: fixed; z-index: 3; left: 50%; bottom: 1.25rem; transform: translateX(-50%); width: min(30rem, calc(100% - 2rem)); max-height: 60vh; overflow-y: auto; background: var(--raised); border: 1px solid var(--edge); border-radius: .9rem; padding: 1rem 1.2rem; box-shadow: var(--lit), 0 16px 40px #000c; }
+#pop p { margin: .2rem 0; } #pop .soft { font-size: .94rem; } #pop .row { margin: .7rem 0 0; } #pop div + div:not(.row) { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: .8rem; } #pop > div > .en { font-size: 1.2rem; font-weight: 600; }
+.close { float: right; min-height: 2.75rem; width: 2.75rem; padding: 0; font-size: 1.3rem; margin: -.4rem -.6rem 0 0; }
+.modes { max-width: 26rem; margin: 1rem 0; } .modes button { flex: 1; }
+.gapped { font-size: 1.15rem !important; line-height: 2.5; max-width: none; } .gapped input[type=text] { width: auto; max-width: 100%; min-height: 2.6rem; padding: .2rem .6rem; background: var(--bg); }
+mark { background: var(--red-bg); color: var(--red); border-radius: .3rem; padding: .1rem .35rem; } .good { color: var(--green); font-weight: 600; }
+.card .long { font-size: clamp(1.25rem, 4.5vw, 1.7rem); letter-spacing: 0; }
+#grade textarea { min-height: 7rem; } #grades .tasks span { flex: 1; } #grades h2 { font-size: 1rem; margin-top: 1.4rem; }
+@media (max-width: 48rem) { #pop { bottom: 5.5rem; max-height: 50vh; } }
