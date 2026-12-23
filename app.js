@@ -664,3 +664,4 @@ async function onUser() {
 }
 cloud.init(onUser).then(onUser).catch((e) => { console.error(e); toast('Không kết nối được máy chủ đồng bộ. Bạn vẫn học bình thường.'); });
 document.addEventListener('visibilitychange', () => { if (cloud.user) syncNow(); });
+navigator.serviceWorker?.register('sw.js').catch(console.error);

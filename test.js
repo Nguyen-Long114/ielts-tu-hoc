@@ -1,4 +1,5 @@
 import assert from 'node:assert';
+import { readFileSync, readdirSync } from 'node:fs';
 import { days, exams, examWords, packs, grade, dueAfter, isRight, merge } from './logic.js';
 
 assert.equal(days.length, 20);
@@ -57,4 +58,7 @@ assert(!isRight('=20', '200'));
 assert(!isRight('=went', ''));
 
 assert.deepEqual(merge({ a: { t: 2 }, b: { t: 1 } }, { a: { t: 1 }, b: { t: 3 }, c: { t: 1 } }), { a: { t: 2 }, b: { t: 3 }, c: { t: 1 } });
+// Thiếu tệp nào trong sw.js thì mất mạng là web không mở được.
+const offline = readFileSync('sw.js', 'utf8');
+for (const f of readdirSync('.').filter((x) => /\.(js|css|html|png|json)$/.test(x) && !['test.js', 'sw.js'].includes(x))) assert(offline.includes(`'${f}'`), `sw.js thiếu ${f}`);
 console.log('Tất cả đều đạt');
