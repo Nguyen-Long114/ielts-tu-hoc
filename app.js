@@ -638,7 +638,8 @@ function accountPage() {
     app.innerHTML = `<h1>Đăng nhập để đồng bộ</h1><p>Dùng cùng một tài khoản trên điện thoại và máy tính. Tiến độ đang có trên máy này sẽ được gộp vào.</p>
     <form><label class="field">Email<input type="email" name="email" autocomplete="email" required></label>
     <label class="field">Mật khẩu, ít nhất 8 ký tự<input type="password" name="password" minlength="8" autocomplete="current-password" required></label>
-    <div class="row"><button class="main" value="signIn">Đăng nhập</button><button value="signUp">Tạo tài khoản mới</button></div></form>`;
+    <div class="row"><button class="main" value="signIn">Đăng nhập</button><button value="signUp">Tạo tài khoản mới</button></div></form>
+    <p class="soft">Khi có tài khoản, email, tiến độ và bài viết của bạn được lưu trên mạng. Chủ web xem được những dữ liệu này, trừ mật khẩu. Không đăng nhập vẫn học được, và tiến độ chỉ nằm trong máy của bạn.</p>`;
     $('form').onsubmit = async (e) => {
       e.preventDefault();
       const f = new FormData(e.target);
