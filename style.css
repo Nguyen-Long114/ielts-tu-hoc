@@ -84,7 +84,6 @@ button:disabled { opacity: .45; cursor: default; }
 
 .ring, .donut { flex: none; border-radius: 50%; }
 .ring { width: 1.1rem; height: 1.1rem; border: 2px solid var(--edge); background: conic-gradient(var(--accent) var(--p), transparent 0) content-box; padding: 2px; }
-.now .ring { border-color: var(--accent); }
 .ring.full { background: var(--accent); border-color: var(--accent); padding: 0; display: grid; place-items: center; }
 .ring.full::after { content: ''; width: .28rem; height: .52rem; border: solid var(--bg); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
 .rows { list-style: none; padding: 0; margin: 1rem 0; background: var(--panel); border: 1px solid var(--line); border-radius: .8rem; box-shadow: var(--lit); overflow: hidden; }

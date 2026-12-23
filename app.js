@@ -141,7 +141,7 @@ const kind = (d, p) => p === 's' ? SKILL[d.s.k] : PARTS.find((x) => x[0] === p)[
 
 // Vòng tròn trạng thái: rỗng, đầy một phần, hoặc dấu tích khi xong.
 const ring = (part) => `<span class="ring${part >= 1 ? ' full' : ''}" style="--p:${Math.round(part * 100)}%" aria-hidden="true"></span>`;
-const row = (href, part, title, note, cls = '') => `<li class="${cls}"><a href="${href}">${ring(part)}<span class="name">${esc(title)}</span><span class="note">${note}</span></a></li>`;
+const row = (href, part, title, note) => `<li><a href="${href}">${ring(part)}<span class="name">${esc(title)}</span><span class="note">${note}</span></a></li>`;
 const minutes = (p) => PARTS.find((x) => x[0] === p)[2];
 const iconOf = (i, p) => (p === 's' ? days[i].s.k : p);
 const chip = (k) => `<span class="chip k-${k}">${icon(k)}</span>`;
@@ -594,9 +594,7 @@ function reviewPage() {
 
 /* ---------- Tài khoản ---------- */
 function accountPage() {
-  if (!cloud.enabled) {
-    app.innerHTML = '<h1>Tài khoản</h1><p>Chưa bật đồng bộ. Tiến độ đang được lưu trong trình duyệt của máy này.</p>';
-  } else if (cloud.user) {
+  if (cloud.user) {
     app.innerHTML = `<h1>Tài khoản</h1><p>Đang đăng nhập: ${esc(cloud.user.email)}</p><p>Tiến độ tự đồng bộ sau mỗi bài.</p><div class="row"><button class="main" id="now">Đồng bộ ngay</button><button id="out">Đăng xuất</button></div>`;
     $('#now').onclick = async () => { if (await syncNow()) toast('Đã đồng bộ.'); };
     $('#out').onclick = async () => {
