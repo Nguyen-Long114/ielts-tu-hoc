@@ -1,7 +1,7 @@
 // Đăng nhập và đồng bộ.
 // Khóa publishable được phép công khai: dữ liệu được bảo vệ bằng RLS trong supabase.sql.
-const URL_ = 'https://tvnfqsfuqmaroxeqwcjf.supabase.co';
-const KEY = 'sb_publishable_juoyPh2tSWvrZ2I4ZE4ToQ_q141YvL1';
+const URL_ = 'https://jzzthuntrxilwcadclhn.supabase.co';
+const KEY = 'sb_publishable_1ttDRR-0sgNccls_A_5hag_xSBWtNtg';
 import { merge } from './logic.js';
 
 export let user = null;
