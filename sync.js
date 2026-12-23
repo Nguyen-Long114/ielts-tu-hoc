@@ -1,7 +1,7 @@
-// Đăng nhập và đồng bộ. Để trống hai dòng dưới thì web vẫn chạy, tiến độ chỉ nằm trên máy này.
+// Đăng nhập và đồng bộ. Xóa giá trị hai dòng dưới thì web vẫn chạy, tiến độ chỉ nằm trên máy này.
 // Khóa publishable được phép công khai: dữ liệu được bảo vệ bằng RLS trong supabase.sql.
-const URL_ = '';
-const KEY = '';
+const URL_ = 'https://tvnfqsfuqmaroxeqwcjf.supabase.co';
+const KEY = 'sb_publishable_juoyPh2tSWvrZ2I4ZE4ToQ_q141YvL1';
 import { merge } from './logic.js';
 
 export const enabled = Boolean(URL_ && KEY);
