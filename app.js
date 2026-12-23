@@ -624,7 +624,26 @@ function reviewPage() {
 /* ---------- Tài khoản ---------- */
 function accountPage() {
   if (cloud.user) {
-    app.innerHTML = `<h1>Tài khoản</h1><p>Đang đăng nhập: ${esc(cloud.user.email)}</p><p>Tiến độ tự đồng bộ sau mỗi bài.</p><div class="row"><button class="main" id="now">Đồng bộ ngay</button><button id="out">Đăng xuất</button></div>`;
+    app.innerHTML = `<h1>Tài khoản</h1><p>Đang đăng nhập: ${esc(cloud.user.email)}</p><p>Tiến độ tự đồng bộ sau mỗi bài.</p><div class="row"><button class="main" id="now">Đồng bộ ngay</button><button id="out">Đăng xuất</button></div>
+    <h2>Đổi mật khẩu</h2>
+    <form><input type="email" name="email" value="${esc(cloud.user.email)}" autocomplete="username" hidden>
+    <label class="field">Mật khẩu hiện tại<input type="password" name="current" autocomplete="current-password" required></label>
+    <label class="field">Mật khẩu mới, ít nhất 8 ký tự<input type="password" name="password" minlength="8" autocomplete="new-password" required></label>
+    <div class="row"><button>Đổi mật khẩu</button></div></form>`;
+    $('form').onsubmit = async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const button = $('button', form);
+      button.disabled = true;
+      try {
+        await cloud.changePassword(form.elements.current.value, form.elements.password.value);
+        form.reset();
+        toast('Đã đổi mật khẩu. Lần sau hãy đăng nhập bằng mật khẩu mới.');
+      } catch (err) {
+        toast({ invalid_credentials: 'Mật khẩu hiện tại chưa đúng.', same_password: 'Mật khẩu mới phải khác mật khẩu hiện tại.', weak_password: 'Mật khẩu mới quá yếu. Hãy đặt dài hơn.', over_request_rate_limit: 'Bạn thử quá nhiều lần. Hãy đợi vài phút.' }[err.code] || `Chưa đổi được mật khẩu: ${err.message}`);
+      }
+      button.disabled = false;
+    };
     $('#now').onclick = async () => { if (await syncNow()) toast('Đã đồng bộ.'); };
     $('#out').onclick = async () => {
       // Chỉ xóa dữ liệu trên máy khi chắc chắn đã có bản trên mạng.
