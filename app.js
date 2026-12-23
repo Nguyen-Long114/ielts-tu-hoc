@@ -1,0 +1,648 @@
+import { days, exams, examWords, packs, stages, dueAfter, grade, isRight, norm, merge } from './logic.js';
+import * as cloud from './sync.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const app = $('#app');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const shuffle = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+const SKILL = { R: 'Reading', L: 'Listening', W: 'Writing', S: 'Speaking' };
+const PASS = 0.8;
+const ICONS = {
+  home: 'M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z', cards: 'M3 9a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM8 3h11a2 2 0 0 1 2 2v12',
+  grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', plan: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4', target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01', user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  g: 'M4 6h16M4 12h10M4 18h13', v: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 9h6M9 13h4', R: 'M12 6v14M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2z',
+  L: 'M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v6H6a2 2 0 0 1-2-2zM20 15h-3v6h1a2 2 0 0 0 2-2z', W: 'm4 20 1-5L16 4l4 4L9 19zM13.5 6.5l4 4', S: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
+  play: 'M7 4.5 19 12 7 19.5z', pause: 'M8 5v14M16 5v14', back: 'M4 5v5h5M4.5 10A8 8 0 1 1 4 14', sound: 'M4 9.5v5h4l5 4v-13l-5 4zM16.5 9a4 4 0 0 1 0 6',
+};
+const icon = (n) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+document.querySelectorAll('nav [data-i]').forEach((a) => a.insertAdjacentHTML('afterbegin', icon(a.dataset.i)));
+
+/* ---------- Lưu tiến độ ---------- */
+const STORE = 'ielts';
+let state = {};
+try { state = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* dữ liệu hỏng thì bắt đầu lại */ }
+let timer;
+function save() {
+  try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { toast('Trình duyệt không cho lưu tiến độ. Hãy tắt chế độ ẩn danh.'); }
+  badge();
+  if (cloud.user) { clearTimeout(timer); timer = setTimeout(syncNow, 2000); }
+}
+const dayKey = (d) => `a:${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+const daysAgo = (n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d; };
+function put(key, value) {
+  const t = Date.now();
+  state[key] = { t, ...value };
+  state[dayKey(new Date())] ??= { t }; // đánh dấu hôm nay có học
+  save();
+}
+async function syncNow() {
+  clearTimeout(timer);
+  try {
+    // Gộp lại với state hiện tại vì người học có thể làm tiếp trong lúc chờ mạng.
+    state = merge(state, await cloud.sync(() => state));
+    localStorage.setItem(STORE, JSON.stringify(state));
+    badge();
+    return true;
+  } catch (e) { console.error(e); toast('Chưa đồng bộ được. Tiến độ vẫn được lưu trên máy này.'); return false; }
+}
+const done = (i, part) => state[`p:${i}:${part}`];
+const finish = (i, part, extra) => put(`p:${i}:${part}`, extra);
+const dueCards = () => Object.keys(state).filter((k) => k.startsWith('c:') && state[k].due <= Date.now() && cardOf(k));
+function badge() {
+  $('#due').textContent = dueCards().length || '';
+  $('#exam').textContent = `${EXAM.filter((e) => done('x', e.id)).length}/${EXAM.length}`;
+  document.querySelectorAll('[data-k]').forEach((b) => { const l = lessons(b.dataset.k); b.textContent = `${l.filter((i) => done(i, partOf(b.dataset.k))).length}/${l.length}`; });
+}
+const EXAM = [...exams, { id: 'v1', k: 'v', t: '24 từ học thuật band 6-7', words: examWords }];
+const partOf = (k) => (SKILL[k] ? 's' : k);
+const lessons = (k) => days.map((_, i) => i).filter((i) => !SKILL[k] || days[i].s.k === k);
+let toastTimer;
+function toast(msg) { $('#toast').textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('#toast').textContent = ''; }, 4500); }
+
+/* ---------- Đọc tiếng Anh ---------- */
+let playing = 0;
+function stopSpeech() { playing++; window.speechSynthesis?.cancel(); }
+async function speak(lines, rate = () => 0.9, from = 0, onLine = () => {}) {
+  stopSpeech();
+  const mine = playing;
+  if (!window.speechSynthesis) return toast('Trình duyệt này không đọc được tiếng Anh. Hãy dùng Chrome, Edge hoặc Safari.');
+  let all = speechSynthesis.getVoices();
+  if (!all.length) {
+    await new Promise((r) => { speechSynthesis.addEventListener('voiceschanged', r, { once: true }); setTimeout(r, 1000); });
+    all = speechSynthesis.getVoices();
+  }
+  const voices = [...all.filter((v) => /^en[-_]GB/i.test(v.lang)), ...all.filter((v) => /^en/i.test(v.lang) && !/^en[-_]GB/i.test(v.lang))];
+  if (!voices.length) toast('Máy chưa có giọng đọc tiếng Anh nên âm thanh có thể sai.');
+  for (let i = from; i < lines.length; i++) {
+    if (mine !== playing) return;
+    onLine(i);
+    const [who, text] = lines[i];
+    await new Promise((next) => {
+      const u = new SpeechSynthesisUtterance(text);
+      const second = who === 'B';
+      u.voice = voices[second && voices.length > 1 ? 1 : 0] || null;
+      u.lang = u.voice?.lang || 'en-GB';
+      u.pitch = second ? 0.8 : 1.1;
+      u.rate = rate();
+      u.onend = u.onerror = next;
+      speechSynthesis.speak(u);
+    });
+  }
+  if (mine === playing) onLine(lines.length);
+}
+
+/* ---------- Bài kiểm tra dùng chung ---------- */
+const TFN = [['T', 'True'], ['F', 'False'], ['N', 'Not Given']];
+const answerText = (a) => Array.isArray(a) ? a[0] : a[0] === '=' ? a.slice(1).split('|')[0] : a[0] === '@' ? a.slice(1) : TFN.find((x) => x[0] === a)[1];
+function field([q, a, , options, intro], i) {
+  const opts = Array.isArray(a) ? shuffle(a).map((x) => [x, x]) : TFN;
+  const body = options ? `<select name="q${i}" aria-label="Câu trả lời ${i + 1}" required><option value="">Chọn đáp án</option>${options.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select>`
+    : a[0] === '=' && !Array.isArray(a)
+    ? `<input type="text" name="q${i}" aria-label="Câu trả lời ${i + 1}" autocomplete="off" autocapitalize="off" spellcheck="false" required>`
+    : opts.map(([v, l], n) => `<label class="opt"><input class="sr" type="radio" name="q${i}" value="${esc(v)}" required><span class="key" aria-hidden="true">${'ABCD'[n]}</span><span>${esc(l)}</span></label>`).join('');
+  return `${intro ? `<p class="do">${esc(intro)}</p>` : ''}<fieldset><legend><span class="num">${i + 1}.</span> ${esc(q)}</legend><div>${body}</div></fieldset>`;
+}
+function quiz(box, qs, onDone) {
+  box.innerHTML = `<form>${qs.map(field).join('')}<div class="row"><button class="main">Chấm bài</button></div></form>`;
+  const form = $('form', box);
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const given = new FormData(form);
+    const results = qs.map(([, a, why], i) => {
+      const g = given.get(`q${i}`) ?? '';
+      const ok = isRight(a, g);
+      const fs = form.querySelectorAll('fieldset')[i];
+      fs.querySelectorAll('.opt').forEach((o) => {
+        const v = $('input', o).value;
+        if (isRight(a, v)) o.classList.add('right'); else if (v === g) o.classList.add('wrong');
+      });
+      fs.insertAdjacentHTML('beforeend', `<p class="why ${ok ? 'ok' : 'no'}"><b>${ok ? 'Đúng.' : `Chưa đúng. Đáp án: ${esc(answerText(a))}.`}</b> ${esc(why)}</p>`);
+      return ok;
+    });
+    form.querySelectorAll('input, select').forEach((x) => { x.disabled = true; });
+    const right = results.filter(Boolean).length;
+    $('.row', form).outerHTML = `<div class="result" tabindex="-1"><span class="donut" style="--p:${Math.round((right / qs.length) * 100)}%" aria-hidden="true"></span><p class="score">Đúng ${right}/${qs.length} câu</p><div class="row"></div></div>`;
+    const redo = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Làm lại' });
+    redo.onclick = () => { quiz(box, qs, onDone); box.scrollIntoView(); };
+    $('.result .row', form).append(redo);
+    onDone(results, right / qs.length, $('.result', form));
+    $('.result', form).focus();
+  };
+}
+function nextLink(i, part) {
+  const n = { g: 'v', v: 's' }[part];
+  return n ? `<a class="btn main" href="#/ngay/${i + 1}/${n}">Học phần tiếp theo</a>` : `<a class="btn main" href="#/">Xong, về trang bài học</a>`;
+}
+
+/* ---------- Các trang ---------- */
+const PARTS = [['g', 'Ngữ pháp', 15], ['v', '10 từ mới', 10], ['s', '', 20]];
+const partName = (d, p) => p === 'g' ? d.g.t : p === 'v' ? d.v.t : d.s.t;
+const kind = (d, p) => p === 's' ? SKILL[d.s.k] : PARTS.find((x) => x[0] === p)[1];
+
+// Vòng tròn trạng thái: rỗng, đầy một phần, hoặc dấu tích khi xong.
+const ring = (part) => `<span class="ring${part >= 1 ? ' full' : ''}" style="--p:${Math.round(part * 100)}%" aria-hidden="true"></span>`;
+const row = (href, part, title, note, cls = '') => `<li class="${cls}"><a href="${href}">${ring(part)}<span class="name">${esc(title)}</span><span class="note">${note}</span></a></li>`;
+const minutes = (p) => PARTS.find((x) => x[0] === p)[2];
+const iconOf = (i, p) => (p === 's' ? days[i].s.k : p);
+const chip = (k) => `<span class="chip k-${k}">${icon(k)}</span>`;
+const stepper = (i, cur) => `<ol class="stepper">${PARTS.map(([p]) => `<li><a href="#/ngay/${i + 1}/${p}"${p === cur ? ' aria-current="step"' : ''}>${chip(iconOf(i, p))}<span><b>${kind(days[i], p)}</b><small>${done(i, p) ? 'Đã xong' : `${minutes(p)} phút`}</small></span>${ring(done(i, p) ? 1 : 0)}</a></li>`).join('')}</ol>`;
+
+const STAGES = ['Câu cơ bản', 'Kể chuyện, so sánh', 'Số liệu, câu phức', 'Viết luận'];
+const plain = (t) => esc(t.replace(/\*/g, ''));
+function preview(i, p) {
+  const d = days[i];
+  if (p === 'v') return `<p class="soft">Mười từ hôm nay</p><p class="wordcloud" lang="en">${d.words.map((w) => `<span>${esc(w.en)}</span>`).join('')}</p>`;
+  if (p === 's') return `<p class="soft">Mẹo cho bài này</p><p>${d.s.k === 'R' || d.s.k === 'L' ? esc(d.s.tip) : plain(d.s.tip.trim().split('\n').find((l) => !/^[#>!]/.test(l)) || '')}</p>`;
+  const [en, vi] = d.g.h.split('\n').find((l) => l.startsWith('> ')).slice(2).split(' = ');
+  return `<p class="soft">Ví dụ trong bài</p><p class="quote" lang="en">${plain(en)}</p><p class="soft">${plain(vi)}</p>`;
+}
+function stats() {
+  const words = [...byWord.keys()].map((en) => state[`c:w:${en}`]).filter(Boolean);
+  const fresh = byWord.size - words.length;
+  const strong = words.filter((c) => c.box >= 3).length;
+  const learning = words.length - strong;
+  const cards = Object.keys(state).filter((k) => k.startsWith('c:') && cardOf(k)).map((k) => state[k].due);
+  const week = Array.from({ length: 7 }, (_, n) => {
+    const from = daysAgo(-n).setHours(0, 0, 0, 0);
+    const to = daysAgo(-n - 1).setHours(0, 0, 0, 0);
+    return { name: n ? daysAgo(-n).toLocaleDateString('vi-VN', { weekday: 'narrow' }) : 'Nay', count: cards.filter((t) => (n ? t >= from : true) && t < to).length };
+  });
+  const top = Math.max(1, ...week.map((x) => x.count));
+  let streak = 0;
+  while (state[dayKey(daysAgo(streak + (state[dayKey(new Date())] ? 0 : 1)))]) streak++;
+  const past = Array.from({ length: 7 }, (_, n) => daysAgo(6 - n));
+  return `<aside class="stats" aria-label="Tiến độ">
+    ${planPanel()}
+    <section class="panel"><h2>${streak ? `${streak} ngày liên tiếp` : 'Bắt đầu chuỗi ngày học'}</h2><ol class="week">${past.map((d) => { const on = state[dayKey(d)]; return `<li class="${on ? 'on' : ''}"><i></i>${d.toLocaleDateString('vi-VN', { weekday: 'narrow' })}<span class="sr">${on ? ' có học' : ' chưa học'}</span></li>`; }).join('')}</ol></section>
+    <section class="panel"><h2>Trí nhớ từ vựng</h2><div class="stack" aria-hidden="true"><i style="flex:${strong}" class="strong"></i><i style="flex:${learning}" class="learning"></i><i style="flex:${fresh}"></i></div>
+      <dl class="legend"><div><dt class="strong">Nhớ lâu</dt><dd>${strong}</dd></div><div><dt class="learning">Đang học</dt><dd>${learning}</dd></div><div><dt>Chưa học</dt><dd>${fresh}</dd></div></dl></section>
+    <section class="panel"><h2>Thẻ cần ôn 7 ngày tới</h2>${cards.length ? `<ol class="bars">${week.map((x) => `<li><b>${x.count || ''}</b><i style="height:${Math.round((x.count / top) * 100)}%"></i><span>${x.name}</span></li>`).join('')}</ol>` : '<p class="soft">Học xong 10 từ đầu tiên, lịch ôn sẽ hiện ở đây.</p>'}</section>
+  </aside>`;
+}
+function home() {
+  const cur = days.findIndex((_, i) => PARTS.some(([p]) => !done(i, p)));
+  const n = dueCards().length;
+  const next = cur >= 0 && PARTS.find(([p]) => !done(cur, p))[0];
+  const started = Object.keys(state).length;
+  app.className = 'wide';
+  const lesson = cur < 0 ? '' : `<a class="btn${n ? '' : ' main'}" href="#/ngay/${cur + 1}/${next}">${n ? 'Học bài mới luôn' : started ? 'Học tiếp' : 'Bắt đầu học'}</a>`;
+  app.innerHTML = `<div class="dash">
+  <section class="hero">
+    <div class="hero-main"><p class="soft">${cur < 0 ? 'Giai đoạn 1' : `Ngày ${cur + 1} trên ${days.length}`}</p>
+      <h1>${n ? `Ôn ${n} thẻ cũ trước khi học bài mới` : cur < 0 ? 'Bạn đã học xong 20 ngày lấy gốc' : `${next === 'v' ? '10 từ mới: ' : ''}${esc(partName(days[cur], next))}`}</h1>
+      <div class="row">${n ? '<a class="btn main" href="#/on-tap">Ôn tập</a>' : ''}${lesson}</div></div>
+    ${cur < 0 ? '<p class="hero-side">Bước tiếp theo: <a href="#/de">Luyện đề IELTS</a>.</p>' : `<div class="hero-side">${preview(cur, next)}</div>${stepper(cur, next)}`}
+  </section>
+  ${stats()}
+  <section class="road"><h2>Lộ trình 20 ngày lấy lại gốc</h2><p class="soft">Đây là phần nền, khoảng band 3-4. Thấy quá dễ? <a href="#/de">Sang Luyện đề IELTS</a>, độ khó 6.0-6.5.</p><div class="board">${STAGES.map((name, w) => {
+    const list = days.slice(w * 5, w * 5 + 5);
+    const total = list.reduce((sum, _, x) => sum + PARTS.filter(([p]) => done(w * 5 + x, p)).length, 0);
+    return `<div class="stage"><h3>${ring(total / 15)}${name}</h3><ol>${list.map((d, x) => {
+      const i = w * 5 + x;
+      const c = PARTS.filter(([p]) => done(i, p)).length;
+      return `<li><a href="#/ngay/${i + 1}" class="${i === cur ? 'now' : ''}${c === 3 ? ' full' : ''}"><small>Ngày ${i + 1}<span>${c}/3</span></small><b>${esc(d.g.t)}</b><span class="kinds">${PARTS.map(([p]) => `<i class="k-${iconOf(i, p)}${done(i, p) ? ' on' : ''}">${icon(iconOf(i, p))}</i>`).join('')}</span></a></li>`;
+    }).join('')}</ol></div>`;
+  }).join('')}</div></section></div>`;
+}
+function dayPage(i) {
+  app.innerHTML = `<p class="crumb"><a href="#/">Hôm nay</a></p><h1>Ngày ${i + 1}</h1><p class="soft">Học lần lượt từ trái sang phải.</p>${stepper(i)}
+  <h2>Hôm đó bạn sẽ học</h2><ol class="rows">${PARTS.map(([p]) => row(`#/ngay/${i + 1}/${p}`, done(i, p) ? 1 : 0, partName(days[i], p), kind(days[i], p))).join('')}</ol>`;
+}
+const examNote = (e) => e.words ? `${e.words.length} từ` : e.q ? `${e.q.length} câu, ${e.min} phút` : e.k === 'W' ? `${e.min} từ, ${e.limit} phút` : `${e.limit} phút`;
+const examRows = (list) => `<ol class="rows">${list.map((e) => { const d = done('x', e.id); return row(`#/de/${e.id}`, d ? 1 : 0, e.t, d?.score !== undefined && e.q ? `Đúng ${Math.round(d.score * e.q.length)}/${e.q.length}` : examNote(e)); }).join('')}</ol>`;
+function examList() {
+  app.innerHTML = `<h1>Luyện đề IELTS Academic</h1><p>Bài đọc dài, đủ dạng câu hỏi và có đồng hồ như thi thật. Độ khó khoảng band 6.0-6.5.</p>
+  ${[['v', 'Từ vựng, nên học trước'], ['R', 'Reading'], ['L', 'Listening'], ['W', 'Writing'], ['S', 'Speaking']].map(([k, name]) => `<h2 class="withchip">${chip(k)}${name}</h2>${examRows(EXAM.filter((e) => e.k === k))}`).join('')}
+  <p class="soft">Đề do web tự soạn theo khuôn IELTS, không phải đề thi chính thức.</p>`;
+}
+function examPage(e) {
+  const top = `<p class="crumb"><a href="#/de">Luyện đề</a> <span class="soft">/ ${NAMES[e.k]}</span></p><div class="examtop"><h1>${esc(e.t)}</h1>${e.words || e.k === 'L' ? '' : '<button id="clock"></button>'}</div>`;
+  const back = (score) => { finish('x', e.id, score === undefined ? {} : { score }); return '<a class="btn main" href="#/de">Về Luyện đề</a>'; };
+  if (e.words) wordsPage(top, e.words, back); else practice(top, e, `w:x-${e.id}`, back, '#/de');
+  if ($('#clock')) clock(e.limit || e.min);
+}
+let ticking;
+function clock(minutes) {
+  const btn = $('#clock');
+  const show = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  const reset = () => { clearInterval(ticking); btn.classList.remove('on'); btn.textContent = `Bấm giờ ${minutes} phút`; btn.onclick = start; };
+  const start = () => {
+    const end = Date.now() + minutes * 60000;
+    const tick = () => {
+      const left = Math.max(0, Math.round((end - Date.now()) / 1000));
+      btn.textContent = left ? `Còn ${show(left)}` : 'Hết giờ';
+      if (!left) { clearInterval(ticking); toast('Hết giờ. Đánh dấu chỗ đang làm rồi làm nốt để học.'); }
+    };
+    btn.classList.add('on');
+    tick();
+    ticking = setInterval(tick, 1000);
+    btn.onclick = reset;
+  };
+  reset();
+}
+// Kho từ: đánh dấu từ đã biết trước, chỉ học phần còn lại.
+function packPage(i) {
+  const pack = packs[i];
+  const s = stages.findIndex((x) => x.packs.includes(pack));
+  const top = `<p class="crumb"><a href="#/muc/v">Từ vựng</a> <span class="soft">/ Chặng ${s + 1}, nhóm ${stages[s].packs.indexOf(pack) + 1} trên ${stages[s].packs.length}</span></p><h1>${esc(pack.t)}</h1>`;
+  const after = () => { finish('t', pack.id); return i + 1 < packs.length ? `<a class="btn main" href="#/tu/${i + 2}">Nhóm tiếp theo</a>` : '<a class="btn main" href="#/muc/v">Về Từ vựng</a>'; };
+  const fresh = pack.words.filter((w) => !state[`c:w:${w.en}`]);
+  if (!fresh.length) return wordsPage(top, pack.words, after);
+  app.innerHTML = `${top}<p>Chọn những từ bạn <strong>đã biết chắc nghĩa</strong>. Web sẽ kiểm tra lại các từ đó sau 14 ngày.</p>
+  <form><div class="sift">${fresh.map((w, n) => `<label class="opt"><input type="checkbox" value="${n}"><span lang="en">${esc(w.en)}</span></label>`).join('')}</div><div class="row"><button class="main"></button></div></form>`;
+  const form = $('form');
+  const picked = () => new Set([...form.querySelectorAll(':checked')].map((x) => fresh[x.value]));
+  const label = () => { const n = fresh.length - picked().size; $('button', form).textContent = n ? `Học ${n} từ còn lại` : 'Tôi biết hết, xong nhóm này'; };
+  form.onchange = label;
+  label();
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const known = picked();
+    known.forEach((w) => put(`c:w:${w.en}`, { box: 4, due: dueAfter(4) }));
+    const rest = fresh.filter((w) => !known.has(w));
+    if (rest.length) wordsPage(top, rest, after, pack.words);
+    else app.innerHTML = `${top}<p>Đã xong nhóm này.</p><div class="row">${after()}</div>`;
+    scrollTo(0, 0);
+  };
+}
+const nextPack = () => packs.findIndex((p) => !done('t', p.id));
+
+const WEEKS = 26;
+const PLAN = [
+  ['Tháng 1', 1, 4, 'Lấy lại gốc', ['5 bài nền mỗi tuần, xong cả 20 ngày', 'Từ vựng: xong Chặng 1, mỗi tuần 7 nhóm'], 'Reading "Why we forget": từ 5 trên 13 câu'],
+  ['Tháng 2', 5, 9, 'Làm quen đề', ['Từ vựng: học Chặng 2', 'Mỗi tuần 1 bài Reading, 1 bài Listening, không bấm giờ', 'Mỗi tuần viết 2 đoạn và nhờ Claude chấm'], 'Đạt khoảng band 4.0-4.5 khi làm đề'],
+  ['Tháng 3', 10, 13, 'Reading và Listening', ['Mỗi tuần 3 bài Reading, 3 phần Listening', 'Ghi lại dạng câu hay sai nhất và luyện riêng', 'Từ vựng: xong Chặng 2, bắt đầu Chặng 3'], 'Reading từ 18-20 trên 40 câu'],
+  ['Tháng 4', 14, 17, 'Writing và Speaking', ['Mỗi tuần 2 bài Task 1, 2 bài Task 2, đều sửa lại sau khi chấm', 'Ghi âm Speaking 10 phút mỗi ngày', 'Từ vựng: xong Chặng 3'], 'Viết đủ 250 từ trong 40 phút'],
+  ['Tháng 5', 18, 22, 'Đề đầy đủ, bấm giờ', ['Mỗi tuần 1 đề trọn bộ, 1 buổi chỉ để xem lại lỗi', 'Nhờ giáo viên chấm ít nhất 2 bài Writing', 'Từ vựng: học Chặng 4'], 'Reading và Listening từ 24 trên 40 câu'],
+  ['Tháng 6', 23, 26, 'Nước rút', ['Mỗi tuần 2 đề trọn bộ', 'Từ vựng: xong Chặng 4, tuần cuối chỉ ôn thẻ cũ'], 'Mục tiêu 6.0-6.5: Reading, Listening khoảng 23-29 trên 40 câu'],
+];
+const dateText = (t) => new Date(t).toLocaleDateString('vi-VN');
+function planNow() {
+  const start = state.plan?.start;
+  if (!start) return null;
+  const day = Math.floor((daysAgo(0) - new Date(start).setHours(12, 0, 0, 0)) / 864e5 + 0.5);
+  const end = new Date(start);
+  end.setDate(end.getDate() + WEEKS * 7);
+  return { week: Math.min(WEEKS, Math.floor(day / 7) + 1), left: Math.max(0, WEEKS * 7 - day), end };
+}
+// Việc trong ngày theo số phút người học có. Việc quan trọng nhất luôn đứng đầu.
+const TIMES = [15, 30, 60, 120];
+function todayTasks(m) {
+  const n = nextPack();
+  const cur = days.findIndex((_, i) => PARTS.some(([p]) => !done(i, p)));
+  const review = ['Ôn thẻ đến hạn', { 15: 15, 30: 10, 60: 15, 120: 20 }[m], '#/on-tap'];
+  const learn = n < 0 ? null : [`20 từ: ${packs[n].t}`, 20, `#/tu/${n + 1}`];
+  const study = cur < 0 ? ['Một bài Luyện đề', m === 120 ? 45 : 25, '#/de'] : [`Bài nền ngày ${cur + 1}`, m === 120 ? 45 : 25, `#/ngay/${cur + 1}`];
+  return [review, m >= 30 && learn, m >= 60 && study, m >= 120 && ['Nghe hoặc đọc tiếng Anh ngoài web', 25], m >= 120 && ['Chép lại lỗi sai', 10]].filter(Boolean);
+}
+function weekGoal() {
+  const monday = daysAgo((new Date().getDay() + 6) % 7).setHours(0, 0, 0, 0);
+  const keys = Object.keys(state).filter((k) => k.startsWith('p:') && state[k].t >= monday);
+  const words = keys.filter((k) => k.startsWith('p:t:')).length;
+  const goal = (planNow()?.week ?? 1) <= 4 ? 15 : 6;
+  return [['Nhóm từ', words, 7], ['Phần bài học, đề', keys.length - words, goal]];
+}
+function dayPlanner() {
+  const m = state.time?.m || 30;
+  return `<div id="planner"><p class="soft">Hôm nay bạn có bao lâu?</p><div class="seg" role="group" aria-label="Thời gian học hôm nay">${TIMES.map((x) => `<button data-min="${x}" aria-pressed="${x === m}">${x < 60 ? `${x} phút` : `${x / 60} giờ`}</button>`).join('')}</div>
+  <ol class="tasks">${todayTasks(m).map(([t, min, h]) => `<li>${h ? `<a href="${h}">${esc(t)}</a>` : `<span>${t}</span>`}<small>${min} phút</small></li>`).join('')}</ol>
+  <p class="soft">Mục tiêu tuần này</p>${weekGoal().map(([t, a, b]) => `<div class="goal"><span>${t}</span><b>${a}/${b}</b><div class="meter" aria-hidden="true"><i style="width:${Math.min(100, (a / b) * 100)}%"></i></div></div>`).join('')}</div>`;
+}
+app.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-min]');
+  if (!b) return;
+  // Không dùng put(): chọn thời gian chưa phải là đã học.
+  state.time = { t: Date.now(), m: +b.dataset.min };
+  save();
+  $('#planner').outerHTML = dayPlanner();
+  $(`[data-min="${b.dataset.min}"]`).focus();
+});
+function planPanel() {
+  const p = planNow();
+  return `<section class="panel"><h2>${p ? `Tuần ${p.week} trên ${WEEKS}, còn ${p.left} ngày` : 'Kế hoạch 6 tháng'}</h2>${dayPlanner()}<p class="gap"><a href="#/ke-hoach">${p ? 'Xem cả kế hoạch' : 'Xem và bắt đầu kế hoạch'}</a></p></section>`;
+}
+function planPage() {
+  const p = planNow();
+  app.innerHTML = `<h1>Kế hoạch 6 tháng</h1>
+  ${p ? `<p>Bạn đang ở <strong>tuần ${p.week}</strong>, còn ${p.left} ngày. Kết thúc: ${dateText(p.end)}.</p><div class="meter" aria-hidden="true"><i style="width:${(p.week / WEEKS) * 100}%"></i></div>` : '<p>Bấm nút dưới đây để tính tuần từ hôm nay.</p><div class="row"><button class="main" id="begin">Bắt đầu từ hôm nay</button></div>'}
+  <p class="warn"><strong>Muốn lên 6.0-6.5, cả tuần nên học khoảng 12 giờ.</strong> Bạn chia thế nào cũng được, ngày ít ngày nhiều. Nếu cả tuần chỉ học 3-6 giờ, mức thực tế hơn là khoảng 4.5-5.0. Hôm nào bận nhất, hãy ôn thẻ 15 phút để không quên từ cũ.</p>
+  <h2>Học hôm nay</h2><div class="panel">${dayPlanner()}</div>
+  <h2>Sáu chặng</h2><ol class="plan">${PLAN.map(([m, a, b, name, todo, goal]) => `<li class="${p && p.week >= a && p.week <= b ? 'now' : ''}"><small>${m}, tuần ${a}-${b}</small><h3>${name}</h3><ul>${todo.map((x) => `<li>${x}</li>`).join('')}</ul><p><b>Mốc kiểm tra:</b> ${goal}</p></li>`).join('')}</ol>
+  <p class="soft">Web hiện có hơn 5.000 từ và 1 bộ đề. Chặng 1-4 là phần cần cho 6.0-6.5, Chặng 5-6 học thêm nếu còn thời gian. Từ tháng 3, bạn cần thêm đề từ sách Cambridge IELTS.</p>`;
+  if (!p) $('#begin').onclick = () => { state.plan = { t: Date.now(), start: Date.now() }; save(); planPage(); };
+}
+const NAMES = { g: 'Ngữ pháp', v: 'Từ vựng', ...SKILL };
+const tally = (k) => { const l = lessons(k); return [l.filter((i) => done(i, partOf(k))).length, l.length]; };
+function skillsPage() {
+  app.innerHTML = `<h1>Kỹ năng</h1><ul class="tiles">${Object.keys(NAMES).map((k) => { const [a, b] = tally(k); return `<li><a href="#/muc/${k}">${chip(k)}<b>${NAMES[k]}</b><small>${a}/${b} bài</small></a></li>`; }).join('')}</ul>`;
+}
+function stagesHtml() {
+  const next = packs[nextPack()];
+  return `<h2>Kho từ theo chặng</h2><p class="soft">Mỗi nhóm 20 từ. Chặng 1-4 là phần cần cho 6.0-6.5, Chặng 5-6 học thêm nếu còn thời gian.</p>${stages.map((s, n) => {
+    const got = s.packs.filter((p) => done('t', p.id)).length;
+    return `<details class="stage" ${s.packs.includes(next) ? 'open' : ''}><summary><b>Chặng ${n + 1}: ${s.t}</b><span class="soft">${s.packs.length * 20} từ, xong ${got}/${s.packs.length} nhóm</span><span class="meter" aria-hidden="true"><i style="width:${(got / s.packs.length) * 100}%"></i></span></summary>
+    <ol class="rows">${s.packs.map((p) => row(`#/tu/${packs.indexOf(p) + 1}`, done('t', p.id) ? 1 : 0, p.t, '20 từ')).join('')}</ol></details>`;
+  }).join('')}`;
+}
+function listPage(k) {
+  const [a, b] = tally(k);
+  app.innerHTML = `<div class="title">${chip(k)}<div><h1>${NAMES[k]}</h1><p class="soft">Đã xong ${a} trên ${b} bài</p></div></div><div class="meter" aria-hidden="true"><i style="width:${(a / b) * 100}%"></i></div>
+  ${k === 'v' ? `${stagesHtml()}<h2>Từ trong 20 bài nền</h2>` : ''}
+  <ol class="rows">${lessons(k).map((i) => row(`#/ngay/${i + 1}/${partOf(k)}`, done(i, partOf(k)) ? 1 : 0, partName(days[i], partOf(k)), `Ngày ${i + 1}`)).join('')}</ol>
+  <h2>Theo khuôn đề thi</h2>${k === 'g' ? '<p class="soft">IELTS không có bài thi ngữ pháp riêng. Ngữ pháp được chấm trong Writing và Speaking.</p>' : examRows(EXAM.filter((e) => e.k === k))}`;
+}
+const head = (i, p) => `${stepper(i, p)}<p class="crumb"><a href="#/ngay/${i + 1}">Ngày ${i + 1}</a> <span class="soft">/ ${kind(days[i], p)}</span></p><h1>${esc(partName(days[i], p))}</h1>`;
+
+function rich(text) {
+  const inline = (s) => esc(s).replace(/\*(.+?)\*/g, '<strong>$1</strong>');
+  return text.trim().split('\n').map((l) => {
+    if (l.startsWith('# ')) return `<h2>${inline(l.slice(2))}</h2>`;
+    if (l.startsWith('! ')) return `<p class="warn">${inline(l.slice(2))}</p>`;
+    if (l.startsWith('> ')) { const [en, vi] = l.slice(2).split(' = '); return `<p class="ex"><b class="en" lang="en">${inline(en)}</b><span>${inline(vi || '')}</span></p>`; }
+    return `<p>${inline(l)}</p>`;
+  }).join('');
+}
+
+function grammarPage(i) {
+  const { g } = days[i];
+  app.className = 'wide';
+  app.innerHTML = `${head(i, 'g')}<div class="withrail"><article>${rich(g.h)}<h2>Kiểm tra nhanh</h2><p class="soft">Đúng từ 4 trên 5 câu là qua bài. Câu sai sẽ quay lại trong phần Ôn tập.</p><div id="quiz"></div></article><aside class="rail"><p>Trong bài này</p></aside></div>`;
+  app.querySelectorAll('article h2').forEach((h) => {
+    const b = Object.assign(document.createElement('button'), { textContent: h.textContent });
+    b.onclick = () => h.scrollIntoView();
+    $('.rail').append(b);
+  });
+  quiz($('#quiz'), g.q, (res, score, out) => {
+    res.forEach((ok, n) => { const k = `c:q:${i}:${n}`; if (!ok) put(k, grade(state[k], false)); });
+    if (score >= PASS) finish(i, 'g', { score });
+    $('.row', out).insertAdjacentHTML('beforeend', score >= PASS ? nextLink(i, 'g') : '<span>Đọc lại phần giải thích ở trên rồi làm lại nhé.</span>');
+  });
+}
+
+const vocabPage = (i) => wordsPage(head(i, 'v'), days[i].words, (score) => { finish(i, 'v', { score }); return nextLink(i, 'v'); });
+function wordsPage(top, words, onDone, pool = words) {
+  app.innerHTML = `${top}<p>Bấm loa, đọc to theo 2 lần, rồi che phần nghĩa và thử nhớ lại.</p>
+  <ul class="words">${words.map((w, n) => `<li><button class="say" data-n="${n}" aria-label="Nghe ${esc(w.en)}">${icon('sound')}</button><div><b class="en" lang="en">${esc(w.en)}</b><p>${esc(w.vi)}</p><p class="soft" lang="en">${esc(w.ex)}</p></div></li>`).join('')}</ul>
+  <h2>Kiểm tra ${words.length} từ</h2><p class="soft">Chấm xong, cả ${words.length} từ vào lịch ôn: từ sai ôn lại hôm nay, từ đúng ôn vào ngày mai.</p><div id="quiz"></div>`;
+  app.querySelectorAll('.say').forEach((b) => { b.onclick = () => { const w = words[b.dataset.n]; speak([['A', w.en], ['A', w.ex]]); }; });
+  const qs = shuffle(words).map((w) => [`"${w.en}" nghĩa là gì?`, [w.vi, ...shuffle(pool.filter((x) => x !== w)).slice(0, 2).map((x) => x.vi)], w.ex]);
+  const order = qs.map(([q]) => q.split('"')[1]);
+  quiz($('#quiz'), qs, (res, score, out) => {
+    // Làm lại bài không được đẩy lịch của từ đã thuộc đi xa hơn.
+    res.forEach((ok, n) => { const k = `c:w:${order[n]}`; if (!ok || !state[k]) put(k, grade(state[k], ok)); });
+    $('.row', out).insertAdjacentHTML('beforeend', onDone(score));
+  });
+}
+
+const skillPage = (i) => practice(head(i, 's'), days[i].s, `w:${i}`, (score) => { finish(i, 's', score === undefined ? {} : { score }); return nextLink(i, 's'); }, '#/');
+function practice(top, s, key, onDone, back) {
+  if (s.k === 'W' || s.k === 'S') return producePage(top, s, key, onDone, back);
+  const listen = s.k === 'L';
+  const script = listen && s.s.map(([w, t]) => (new Set(s.s.map((x) => x[0])).size > 1 ? `${w}: ${t}` : t)).join('\n\n');
+  const questions = '<h2>Câu hỏi</h2><div id="quiz"></div><div id="script"></div>';
+  app.className = listen ? '' : 'wide';
+  app.innerHTML = `${top}<p class="tip">${esc(s.tip)}</p>
+  ${listen ? `<div class="player"><button class="main" id="play" aria-label="Phát">${icon('play')}</button><button id="again" aria-label="Nghe lại câu vừa rồi">${icon('back')}</button>
+    <div class="track"><div class="meter" aria-hidden="true"><i id="bar"></i></div><small id="pos"></small></div>
+    <div class="seg" role="group" aria-label="Tốc độ đọc">${[[0.7, 'Chậm'], [0.85, 'Vừa'], [1, 'Như thi']].map(([v, l]) => `<button data-rate="${v}" aria-pressed="${v === 0.85}">${l}</button>`).join('')}</div></div>
+    <p class="soft">Đọc trước câu hỏi. Lúc này bạn nghe bao nhiêu lần cũng được. Lời thoại hiện ra sau khi chấm bài.</p>${questions}`
+    : `<div class="split"><div class="text pane" lang="en" tabindex="0" role="region" aria-label="Bài đọc">${esc(s.p.trim())}</div><div>${questions}</div></div>`}`;
+  if (listen) player(s.s);
+  quiz($('#quiz'), s.q, (_res, score, out) => {
+    const more = onDone(score);
+    if (listen) $('#script').innerHTML = `<h2>Lời thoại</h2><p>Nghe lại một lần, vừa nghe vừa nhìn lời thoại ở chỗ bạn làm sai.</p><div class="text" lang="en">${esc(script)}</div>`;
+    $('.row', out).insertAdjacentHTML('beforeend', more);
+  });
+}
+
+function player(lines) {
+  let at = 0;
+  let on = false;
+  let rate = 0.85;
+  const [btn, bar, pos] = [$('#play'), $('#bar'), $('#pos')];
+  const paint = () => {
+    btn.innerHTML = icon(on ? 'pause' : 'play');
+    btn.setAttribute('aria-label', on ? 'Tạm dừng' : 'Phát');
+    bar.style.width = `${(at / lines.length) * 100}%`;
+    pos.textContent = at || on ? `Câu ${Math.min(at + 1, lines.length)} trên ${lines.length}` : `${lines.length} câu`;
+  };
+  const start = (from) => {
+    on = true;
+    at = from;
+    paint();
+    speak(lines, () => rate, from, (i) => { at = i; if (i === lines.length) { on = false; paint(); at = 0; } else paint(); });
+  };
+  btn.onclick = () => { if (on) { on = false; stopSpeech(); paint(); } else start(at); };
+  $('#again').onclick = () => start(Math.max(0, at - 1));
+  app.querySelectorAll('[data-rate]').forEach((b) => {
+    b.onclick = () => { rate = +b.dataset.rate; app.querySelectorAll('[data-rate]').forEach((x) => x.setAttribute('aria-pressed', x === b)); if (on) start(at); };
+  });
+  paint();
+}
+
+const CHECKS = {
+  W: ['Mỗi câu có chủ ngữ và động từ', 'Động từ đúng thì, có s với he, she, it', 'Danh từ số nhiều có s, danh từ số ít có a/an/the', 'Không nối hai câu chỉ bằng dấu phẩy', 'Trả lời đúng điều đề hỏi'],
+  S: ['Trả lời thẳng câu hỏi trước', 'Có lý do hoặc ví dụ cho mỗi ý', 'Dùng đúng thì mà câu hỏi dùng', 'Phát âm rõ âm cuối: s, t, d, k', 'Không dừng quá lâu giữa câu'],
+};
+const count = (t) => (t.match(/[A-Za-z0-9'’-]+/g) || []).length;
+function graderPrompt(s, text) {
+  return `Bạn là giáo viên IELTS kiên nhẫn. Tôi mất gốc tiếng Anh, mục tiêu band 6.0 - 6.5. Hãy chấm bài ${SKILL[s.k]} dưới đây bằng tiếng Việt đơn giản.
+1. Ước lượng band theo tiêu chí ${s.k === 'W' ? 'Task Achievement/Response, Coherence and Cohesion, Lexical Resource, Grammatical Range and Accuracy' : 'Fluency and Coherence, Lexical Resource, Grammatical Range and Accuracy (không chấm Pronunciation vì đây là bản chép lời nói)'}. Nói rõ đây chỉ là ước lượng.
+2. Lập bảng lỗi: câu gốc, câu sửa, giải thích ngắn. Ưu tiên tối đa 5 lỗi quan trọng nhất.
+3. Viết lại bài của tôi, giữ nguyên ý, chỉ nâng lên khoảng nửa band.
+4. Cho tôi 3 câu tiếng Việt để tự dịch, tập trung vào lỗi tôi mắc nhiều nhất.
+
+ĐỀ BÀI:
+${s.task}
+${s.fig ? `
+SỐ LIỆU TRÊN BIỂU ĐỒ: ${s.fig.match(/aria-label="([^"]+)"/)[1]}
+` : ''}
+BÀI CỦA TÔI:
+${text}`;
+}
+// Các dòng có cột cách nhau từ 2 dấu cách trở lên được vẽ thành bảng thật.
+const taskHtml = (t) => esc(t).replace(/(?:^.+?\S {2,}\S.*\n?)+/gm, (block) => {
+  const [first, ...rest] = block.trim().split('\n').map((l) => l.split(/ {2,}/));
+  return `<table><tr>${first.map((c) => `<th scope="col">${c}</th>`).join('')}</tr>${rest.map((x) => `<tr>${x.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+});
+function producePage(top, s, key, onDone, back) {
+  const speaking = s.k === 'S';
+  app.className = 'wide';
+  app.innerHTML = `${top}<div class="split"><div><div class="text" lang="en">${taskHtml(s.task)}${s.fig || ''}</div>
+  <h2>Cách làm</h2>${rich(s.tip)}</div><div class="work">
+  <h2>${speaking ? 'Bài nói của bạn' : 'Bài viết của bạn'}</h2>
+  ${speaking ? `<p>Ghi âm, nghe lại, rồi gõ lại những gì bạn đã nói, kể cả chỗ sai. Bản ghi âm không được lưu lại.</p>
+    <div class="row"><button id="rec">Ghi âm</button></div><div id="audio"></div>` : ''}
+  <label class="field">${speaking ? 'Lời bạn đã nói' : 'Viết ở đây'}, ít nhất ${s.min} từ (tự lưu)
+  <textarea id="text" lang="en" spellcheck="false"></textarea></label>
+  <p id="count" class="soft"></p>
+  <details><summary>Tự soát bài</summary><ul class="checks">${CHECKS[s.k].map((c) => `<li><label><input type="checkbox"> ${c}</label></li>`).join('')}</ul></details>
+  <div class="row"><button class="main" id="copy">Sao chép để Claude chấm</button><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Mở Claude</a></div>
+  <p class="soft">Bấm Sao chép, mở Claude, dán vào và gửi.</p>
+  <details><summary>Xem bài mẫu (nên tự làm xong mới mở)</summary><div class="text" lang="en">${esc(s.sample)}</div></details>
+  <div class="row"><button id="finish">Đánh dấu đã xong</button></div></div></div>`;
+  const text = $('#text');
+  text.value = state[key]?.text || '';
+  const update = () => {
+    const n = count(text.value);
+    $('#count').textContent = `${n}/${s.min} từ`;
+    $('#finish').disabled = n < s.min;
+    $('#copy').disabled = !n;
+  };
+  text.oninput = () => { put(key, { text: text.value }); update(); };
+  update();
+  $('#copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(graderPrompt(s, text.value)); toast('Đã sao chép. Giờ mở Claude và dán vào.'); } catch { toast('Trình duyệt không cho sao chép. Hãy thử Chrome hoặc Edge.'); }
+  };
+  $('#finish').onclick = () => { onDone(); location.hash = back; };
+  if (speaking) recorder();
+}
+let rec;
+function stopRec() { if (rec?.state === 'recording') rec.stop(); }
+function recorder() {
+  const btn = $('#rec');
+  const out = $('#audio');
+  btn.onclick = async () => {
+    if (rec?.state === 'recording') return rec.stop();
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return toast('Chưa dùng được micro. Hãy cho phép micro trong trình duyệt.'); }
+    if (!btn.isConnected) return stream.getTracks().forEach((t) => t.stop());
+    const chunks = [];
+    rec = new MediaRecorder(stream);
+    rec.ondataavailable = (e) => chunks.push(e.data);
+    rec.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      btn.textContent = 'Ghi âm lại';
+      const a = Object.assign(document.createElement('audio'), { controls: true, src: URL.createObjectURL(new Blob(chunks, { type: rec.mimeType })) });
+      out.replaceChildren(a);
+    };
+    rec.start();
+    btn.textContent = 'Dừng ghi âm';
+  };
+}
+
+/* ---------- Ôn tập ngắt quãng ---------- */
+const byWord = new Map([...days.flatMap((d) => d.words), ...examWords, ...packs.flatMap((p) => p.words)].map((w) => [w.en, w]));
+function cardOf(k) {
+  const [, type, a, b] = k.split(':');
+  return type === 'w' ? byWord.get(a) : days[a]?.g.q[b];
+}
+function reviewPage() {
+  const queue = shuffle(dueCards());
+  const show = () => {
+    const k = queue.shift();
+    if (!k) {
+      const soon = Object.entries(state).filter(([x]) => x.startsWith('c:')).map(([, v]) => v.due);
+      app.innerHTML = `<h1>${soon.length ? 'Hôm nay không còn thẻ nào' : 'Chưa có gì để ôn'}</h1><p>${soon.length ? `Lần ôn kế tiếp: ${new Date(Math.min(...soon)).toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric' })}.` : 'Học xong 10 từ đầu tiên, thẻ ôn sẽ xuất hiện ở đây.'}</p><div class="row"><a class="btn main" href="#/">Về bài học</a></div>`;
+      return;
+    }
+    const answer = (ok) => { put(k, grade(state[k], ok)); if (!ok) queue.push(k); };
+    app.innerHTML = `<h1>Ôn tập</h1><p class="soft">Còn ${queue.length + 1} thẻ</p><div id="slot"></div>`;
+    const slot = $('#slot');
+    const c = cardOf(k);
+    if (k.startsWith('c:q:')) {
+      quiz(slot, [c], (res, _s, out) => {
+        answer(res[0]);
+        $('.row', out).innerHTML = '<button type="button" class="main">Thẻ tiếp theo</button>';
+        $('.row button', out).onclick = show;
+      });
+      return;
+    }
+    // Từ đã nhớ vài lần thì đảo chiều: nhìn nghĩa, gõ từ tiếng Anh.
+    if (state[k].box >= 2) {
+      slot.innerHTML = `<form class="card"><p class="soft">Gõ từ tiếng Anh có nghĩa là</p><p class="big">${esc(c.vi)}</p><input type="text" aria-label="Từ tiếng Anh" autocomplete="off" autocapitalize="off" spellcheck="false" required><div class="row"><button class="main">Kiểm tra</button></div></form>`;
+      $('input', slot).focus();
+      $('form', slot).onsubmit = (e) => { e.preventDefault(); const ok = norm($('input', slot).value) === norm(c.en); answer(ok); reveal(ok); };
+      const reveal = (ok) => {
+        slot.innerHTML = `<div class="card"><p class="why ${ok ? 'ok' : 'no'}"><b>${ok ? 'Đúng.' : 'Chưa đúng.'}</b></p><p class="big" lang="en">${esc(c.en)}</p><p>${esc(c.vi)}</p><p class="en" lang="en">${esc(c.ex)}</p><div class="row"><button class="main">Thẻ tiếp theo</button></div></div>`;
+        speak([['A', c.en]]);
+        $('button', slot).onclick = show;
+        $('button', slot).focus();
+      };
+      return;
+    }
+    slot.innerHTML = `<div class="card"><p class="big" lang="en">${esc(c.en)}</p><div id="back"><p class="soft">Nói nghĩa thành tiếng trước, rồi mới xem.</p><div class="row"><button id="hear">Nghe</button><button class="main" id="flip">Xem nghĩa</button></div></div></div>`;
+    $('#hear').onclick = () => speak([['A', c.en]]);
+    $('#flip').onclick = () => {
+      $('#back').innerHTML = `<p>${esc(c.vi)}</p><p class="en" lang="en">${esc(c.ex)}</p><div class="row"><button id="no">Tôi quên</button><button class="main" id="yes">Tôi nhớ đúng</button></div>`;
+      $('#no').onclick = () => { answer(false); show(); };
+      $('#yes').onclick = () => { answer(true); show(); };
+      $('#yes').focus();
+    };
+  };
+  show();
+}
+
+/* ---------- Tài khoản ---------- */
+function accountPage() {
+  if (!cloud.enabled) {
+    app.innerHTML = '<h1>Tài khoản</h1><p>Chưa bật đồng bộ. Tiến độ đang được lưu trong trình duyệt của máy này.</p>';
+  } else if (cloud.user) {
+    app.innerHTML = `<h1>Tài khoản</h1><p>Đang đăng nhập: ${esc(cloud.user.email)}</p><p>Tiến độ tự đồng bộ sau mỗi bài.</p><div class="row"><button class="main" id="now">Đồng bộ ngay</button><button id="out">Đăng xuất</button></div>`;
+    $('#now').onclick = async () => { if (await syncNow()) toast('Đã đồng bộ.'); };
+    $('#out').onclick = async () => {
+      // Chỉ xóa dữ liệu trên máy khi chắc chắn đã có bản trên mạng.
+      if (!await syncNow()) return;
+      try { await cloud.signOut(); } catch { return toast('Chưa đăng xuất được. Hãy thử lại.'); }
+      state = {};
+      save();
+      toast('Đã đăng xuất.');
+    };
+  } else {
+    app.innerHTML = `<h1>Đăng nhập để đồng bộ</h1><p>Dùng cùng một tài khoản trên điện thoại và máy tính. Tiến độ đang có trên máy này sẽ được gộp vào.</p>
+    <form><label class="field">Email<input type="email" name="email" autocomplete="email" required></label>
+    <label class="field">Mật khẩu, ít nhất 8 ký tự<input type="password" name="password" minlength="8" autocomplete="current-password" required></label>
+    <div class="row"><button class="main" value="signIn">Đăng nhập</button><button value="signUp">Tạo tài khoản mới</button></div></form>`;
+    $('form').onsubmit = async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const how = e.submitter?.value === 'signUp' ? 'signUp' : 'signIn';
+      e.target.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      try {
+        const r = await cloud[how](f.get('email'), f.get('password'));
+        if (!r.session) toast('Hãy mở email và bấm link xác nhận, rồi đăng nhập ở đây.');
+      } catch (err) {
+        toast({ invalid_credentials: 'Email hoặc mật khẩu chưa đúng.', email_not_confirmed: 'Bạn chưa xác nhận email. Hãy bấm link trong hộp thư.', user_already_exists: 'Email này đã có tài khoản. Hãy đăng nhập.', weak_password: 'Mật khẩu quá yếu. Hãy đặt dài hơn.' }[err.code] || `Không thực hiện được: ${err.message}`);
+      }
+      e.target.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+    };
+  }
+}
+
+/* ---------- Điều hướng ---------- */
+function route() {
+  clearInterval(ticking);
+  app.className = '';
+  stopSpeech();
+  stopRec();
+  const [, page, n, part] = location.hash.split('/');
+  const i = n - 1;
+  if (page === 'on-tap') reviewPage();
+  else if (page === 'tai-khoan') accountPage();
+  else if (page === 'de') { const e = EXAM.find((x) => x.id === n); if (e) examPage(e); else examList(); }
+  else if (page === 'ke-hoach') planPage();
+  else if (page === 'tu' && packs[i]) packPage(i);
+  else if (page === 'muc' && !n) skillsPage();
+  else if (page === 'muc' && (SKILL[n] || n === 'g' || n === 'v')) listPage(n);
+  else if (page === 'ngay' && days[i]) ({ g: grammarPage, v: vocabPage, s: skillPage }[part] || dayPage)(i);
+  else home();
+  const active = page === 'tu' ? '#/muc/v' : page === 'ke-hoach' ? '#/ke-hoach' : page === 'muc' ? (n ? `#/muc/${n}` : '#/muc') : page === 'on-tap' || page === 'tai-khoan' || page === 'de' ? `#/${page}` : '#/';
+  document.querySelectorAll('nav a').forEach((a) => { if (a.getAttribute('href') === active || (page === 'muc' && a.classList.contains('only-phone'))) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  document.title = `${$('h1')?.textContent || 'Bài học'} | IELTS mỗi ngày`;
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', () => { route(); app.focus({ preventScroll: true }); });
+route();
+badge();
+
+let lastUser;
+async function onUser() {
+  const id = cloud.user?.id;
+  if (id === lastUser) return;
+  lastUser = id;
+  if (id) await syncNow();
+  // Chỉ vẽ lại trang không có bài đang làm dở.
+  if (!/^#\/(ngay|on-tap|tu|de\/)/.test(location.hash)) route();
+}
+cloud.init(onUser).then(onUser).catch((e) => { console.error(e); toast('Không kết nối được máy chủ đồng bộ. Bạn vẫn học bình thường.'); });
+document.addEventListener('visibilitychange', () => { if (cloud.user) syncNow(); });
